@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -12,25 +12,27 @@ import {
   Download,
   HardDrive,
   Menu,
+  Minus,
   Play,
-  ShieldCheck,
+  Plus,
   Sparkles,
   Timer,
   WifiOff,
   X,
 } from "lucide-react";
 import { BrandLogo } from "@/components/icons/EquipmentIcons";
+import { ExerciseAttributeValueEnum, MuscleIllustration } from "@/components/BodyAnatomyMap";
 import { EXERCISES_DATABASE } from "@/data/exercises";
 import { ALL_RULESETS } from "@/lib/pose/rules/config";
 import { getActivePlan } from "@/lib/program/storage";
 import type { ProgramPlan } from "@/lib/program/program-types";
+import { getAllSessionsOffline } from "@/lib/offline-storage";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
-/** Subtle scroll-reveal wrapper */
 function Reveal({
   children,
   className = "",
@@ -75,66 +77,19 @@ function Reveal({
   );
 }
 
-type DemoExerciseId = "squat" | "pushup" | "rdl" | "plank";
+const HERO_PHONE_EXERCISES = [
+  { id: "squat", short: "Squat", name: "Barbell Back Squat", muscle: "Paha Depan & Glutes", defaultWeight: 70, reps: 8, rir: "RIR 2" },
+  { id: "bench", short: "Bench", name: "Dumbbell Bench Press", muscle: "Dada & Triceps", defaultWeight: 24, reps: 10, rir: "RIR 2" },
+  { id: "rdl", short: "RDL", name: "Romanian Deadlift", muscle: "Hamstrings & Punggung", defaultWeight: 60, reps: 10, rir: "RIR 2" },
+] as const;
 
-interface HeroExerciseDemo {
-  id: DemoExerciseId;
-  short: string;
-  name: string;
-  view: string;
-  angleValue: string;
-  weightKg: number;
-  reps: number;
-  cue: string;
-  checks: string[];
-}
-
-const HERO_EXERCISES: HeroExerciseDemo[] = [
-  {
-    id: "squat",
-    short: "Squat",
-    name: "Barbell Back Squat",
-    view: "Tampak Samping",
-    angleValue: "92°",
-    weightKg: 70,
-    reps: 8,
-    cue: "Paha sejajar lantai, jaga badan tetap stabil saat naik.",
-    checks: ["Kedalaman paralel", "Torso stabil", "Lockout penuh"],
-  },
-  {
-    id: "pushup",
-    short: "Push-Up",
-    name: "Standard Push-Up",
-    view: "Tampak Samping",
-    angleValue: "84°",
-    weightKg: 0,
-    reps: 15,
-    cue: "Bahu sampai tumit lurus, tahan pinggul agar tidak turun.",
-    checks: ["Garis tubuh lurus", "Kedalaman siku", "Tempo rapi"],
-  },
-  {
-    id: "rdl",
-    short: "RDL",
-    name: "Romanian Deadlift",
-    view: "Tampak Samping",
-    angleValue: "108°",
-    weightKg: 60,
-    reps: 10,
-    cue: "Dorong pinggul ke belakang, jaga punggung bawah netral.",
-    checks: ["Hip hinge bersih", "Punggung netral", "Kunci pinggul"],
-  },
-  {
-    id: "plank",
-    short: "Plank",
-    name: "Forearm Plank",
-    view: "Isometrik",
-    angleValue: "178°",
-    weightKg: 0,
-    reps: 45,
-    cue: "Siku tepat di bawah bahu, tahan core dengan napas teratur.",
-    checks: ["Pinggul sejajar", "Bahu stabil", "Timer aktif"],
-  },
-];
+const QUICK_MUSCLES = [
+  { label: "Dada", value: ExerciseAttributeValueEnum.CHEST },
+  { label: "Punggung", value: ExerciseAttributeValueEnum.BACK },
+  { label: "Bahu", value: ExerciseAttributeValueEnum.SHOULDERS },
+  { label: "Paha Depan", value: ExerciseAttributeValueEnum.QUADRICEPS },
+  { label: "Perut", value: ExerciseAttributeValueEnum.ABDOMINALS },
+] as const;
 
 const MARQUEE_ITEMS = [
   `${EXERCISES_DATABASE.length} Gerakan Terkurasi`,
@@ -151,27 +106,11 @@ const PROGRAM_GOALS = ["Hipertrofi", "Kekuatan", "Fat Loss"] as const;
 const PROGRAM_LEVELS = ["Pemula", "Menengah", "Lanjutan"] as const;
 const PROGRAM_EQUIP = ["Full Gym", "Dumbbell", "Bodyweight"] as const;
 
-const WORKFLOW_STEPS = [
-  {
-    num: "01",
-    title: "Pilih alat atau buat jadwal",
-    desc: "Mulai sesi bebas sesuai alat di gym, atau susun jadwal 30 hari lewat 7 pertanyaan singkat.",
-  },
-  {
-    num: "02",
-    title: "Catat set & pakai timer",
-    desc: "Input beban dan repetisi cepat dengan satu tangan. Rest timer berjalan otomatis setelah set selesai.",
-  },
-  {
-    num: "03",
-    title: "Cek postur di kamera HP",
-    desc: "Aktifkan Form Coach kapan saja untuk memantau kedalaman gerakan dan hitung rep secara lokal.",
-  },
-  {
-    num: "04",
-    title: "Simpan & cadangkan data",
-    desc: "Semua sesi tersimpan di perangkat. Ekspor ke file JSON kapan saja kalau mau pindah HP.",
-  },
+const CATALOG_FILTERS = [
+  { id: "all", label: "Semua" },
+  { id: "barbell", label: "Barbell" },
+  { id: "dumbbell", label: "Dumbbell" },
+  { id: "bodyweight", label: "Bodyweight" },
 ] as const;
 
 const FAQ_ITEMS = [
@@ -193,175 +132,40 @@ const FAQ_ITEMS = [
   },
 ] as const;
 
-/** Minimal clean 2D posture diagram without sci-fi clutter */
-function PostureDiagram({ exerciseId, angleValue }: { exerciseId: DemoExerciseId; angleValue: string }) {
-  const poses: Record<
-    DemoExerciseId,
-    {
-      points: [number, number][];
-      bones: [number, number][];
-      focusJoint: [number, number];
-    }
-  > = {
-    squat: {
-      points: [
-        [108, 36],
-        [98, 56],
-        [116, 68],
-        [102, 50],
-        [68, 96],
-        [112, 102],
-        [96, 144],
-      ],
-      bones: [
-        [0, 1],
-        [1, 2],
-        [2, 3],
-        [1, 4],
-        [4, 5],
-        [5, 6],
-      ],
-      focusJoint: [112, 102],
-    },
-    pushup: {
-      points: [
-        [168, 86],
-        [146, 94],
-        [136, 118],
-        [148, 138],
-        [102, 104],
-        [64, 118],
-        [30, 134],
-      ],
-      bones: [
-        [0, 1],
-        [1, 2],
-        [2, 3],
-        [1, 4],
-        [4, 5],
-        [5, 6],
-      ],
-      focusJoint: [136, 118],
-    },
-    rdl: {
-      points: [
-        [144, 58],
-        [124, 68],
-        [122, 98],
-        [120, 126],
-        [74, 80],
-        [86, 114],
-        [82, 146],
-      ],
-      bones: [
-        [0, 1],
-        [1, 2],
-        [2, 3],
-        [1, 4],
-        [4, 5],
-        [5, 6],
-      ],
-      focusJoint: [74, 80],
-    },
-    plank: {
-      points: [
-        [166, 94],
-        [144, 98],
-        [144, 128],
-        [162, 128],
-        [98, 104],
-        [58, 114],
-        [28, 128],
-      ],
-      bones: [
-        [0, 1],
-        [1, 2],
-        [2, 3],
-        [1, 4],
-        [4, 5],
-        [5, 6],
-      ],
-      focusJoint: [98, 104],
-    },
-  };
-
-  const pose = poses[exerciseId];
-
-  return (
-    <div className="relative h-40 w-full rounded-2xl bg-[#090A0C] border border-zinc-800/80 flex items-center justify-center overflow-hidden">
-      <div className="absolute top-3 right-3 px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-800 text-[11px] font-mono font-semibold text-[#DFFF00]">
-        {angleValue}
-      </div>
-
-      <svg
-        viewBox="0 0 200 165"
-        className="w-full h-full max-w-[220px]"
-        aria-label={`Diagram postur 2D ${exerciseId}`}
-      >
-        <line x1="20" y1="148" x2="180" y2="148" stroke="#222328" strokeWidth="1.5" />
-        <circle
-          cx={pose.focusJoint[0]}
-          cy={pose.focusJoint[1]}
-          r="13"
-          fill="rgba(223, 255, 0, 0.1)"
-          stroke="#DFFF00"
-          strokeWidth="1"
-          strokeDasharray="3 3"
-          className="transition-all duration-300"
-        />
-        {pose.bones.map(([a, b], idx) => (
-          <line
-            key={idx}
-            x1={pose.points[a][0]}
-            y1={pose.points[a][1]}
-            x2={pose.points[b][0]}
-            y2={pose.points[b][1]}
-            stroke="#DFFF00"
-            strokeWidth="2.8"
-            strokeLinecap="round"
-            className="transition-all duration-300"
-          />
-        ))}
-        {pose.points.map(([x, y], idx) => (
-          <circle
-            key={idx}
-            cx={x}
-            cy={y}
-            r={idx === 0 ? 6.5 : 3.8}
-            fill="#090A0C"
-            stroke="#DFFF00"
-            strokeWidth="2.2"
-            className="transition-all duration-300"
-          />
-        ))}
-      </svg>
-    </div>
-  );
-}
-
 export default function LandingPage() {
   const [activePlan, setActivePlan] = useState<ProgramPlan | null>(null);
+  const [savedSessionCount, setSavedSessionCount] = useState(0);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
 
-  // Interactive Hero workout card state
-  const [activeDemoIdx, setActiveDemoIdx] = useState(0);
-  const [demoPausedUntil, setDemoPausedUntil] = useState(0);
-  const [demoSetNumber, setDemoSetNumber] = useState(3);
-  const [demoRestSeconds, setDemoRestSeconds] = useState(0);
+  // Hero interactive phone state
+  const [heroExIdx, setHeroExIdx] = useState(0);
+  const [heroWeight, setHeroWeight] = useState<number>(HERO_PHONE_EXERCISES[0].defaultWeight);
+  const [heroSetNum, setHeroSetNum] = useState(2);
+  const [heroElapsedSec, setHeroElapsedSec] = useState(18 * 60 + 24);
+  const [heroRestSec, setHeroRestSec] = useState(0);
   const [justLoggedSet, setJustLoggedSet] = useState(false);
+  const [heroCameraPreview, setHeroCameraPreview] = useState(false);
+  const [activeScreenIdx, setActiveScreenIdx] = useState(1);
 
-  // Interactive Bento #01 split selector
-  const [selectedSplit, setSelectedSplit] = useState(0);
+  // Bento #01 real BodyAnatomyMap state
+  const [previewMuscles, setPreviewMuscles] = useState<ExerciseAttributeValueEnum[]>([
+    ExerciseAttributeValueEnum.CHEST,
+    ExerciseAttributeValueEnum.SHOULDERS,
+  ]);
 
-  // Interactive Bento #02 program generator preview
+  // Bento #02 program generator preview state
   const [goalIdx, setGoalIdx] = useState(0);
   const [levelIdx, setLevelIdx] = useState(1);
   const [equipIdx, setEquipIdx] = useState(0);
 
+  // Bento #03 live EXERCISES_DATABASE catalog preview state
+  const [catalogFilter, setCatalogFilter] = useState<(typeof CATALOG_FILTERS)[number]["id"]>("all");
+  const [checkedCatalogIds, setCheckedCatalogIds] = useState<string[]>([EXERCISES_DATABASE[0]?.id ?? ""]);
+
   // FAQ accordion
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
-  const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
     const onScroll = () => setIsScrolled(window.scrollY > 16);
@@ -386,6 +190,12 @@ export default function LandingPage() {
       })
       .catch(() => {});
 
+    getAllSessionsOffline()
+      .then((sessions) => {
+        if (mounted) setSavedSessionCount(sessions.length);
+      })
+      .catch(() => {});
+
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
       setInstallPrompt(e as BeforeInstallPromptEvent);
@@ -399,30 +209,40 @@ export default function LandingPage() {
 
   useEffect(() => {
     const id = window.setInterval(() => {
-      setDemoRestSeconds((r) => (r > 0 ? r - 1 : 0));
+      setHeroElapsedSec((s) => s + 1);
+      setHeroRestSec((r) => (r > 0 ? r - 1 : 0));
     }, 1000);
     return () => window.clearInterval(id);
   }, []);
 
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      if (Date.now() < demoPausedUntil) return;
-      setActiveDemoIdx((prev) => (prev + 1) % HERO_EXERCISES.length);
-    }, 5200);
-    return () => window.clearInterval(id);
-  }, [demoPausedUntil]);
-
-  const handleSelectDemo = (idx: number) => {
-    setActiveDemoIdx(idx);
-    setDemoPausedUntil(Date.now() + 15000);
+  const handleSelectHeroEx = (idx: number) => {
+    setHeroExIdx(idx);
+    setHeroWeight(HERO_PHONE_EXERCISES[idx].defaultWeight);
+    setHeroSetNum(2);
+    setHeroRestSec(0);
   };
 
-  const handleDemoDoneSet = () => {
-    setDemoPausedUntil(Date.now() + 15000);
-    setDemoSetNumber((prev) => (prev >= 4 ? 1 : prev + 1));
-    setDemoRestSeconds(60);
+  const handleHeroDoneSet = () => {
+    setHeroSetNum((prev) => (prev >= 4 ? 1 : prev + 1));
+    setHeroRestSec(60);
     setJustLoggedSet(true);
-    window.setTimeout(() => setJustLoggedSet(false), 1600);
+    window.setTimeout(() => setJustLoggedSet(false), 1400);
+  };
+
+  const handleTogglePreviewMuscle = (muscle: ExerciseAttributeValueEnum) => {
+    setPreviewMuscles((prev) =>
+      prev.includes(muscle)
+        ? prev.length > 1
+          ? prev.filter((m) => m !== muscle)
+          : prev
+        : [...prev, muscle]
+    );
+  };
+
+  const handleToggleCatalogItem = (id: string) => {
+    setCheckedCatalogIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
   };
 
   const handleInstallPwa = async () => {
@@ -432,14 +252,37 @@ export default function LandingPage() {
     if (res.outcome === "accepted") setInstallPrompt(null);
   };
 
-  const activeDemo = HERO_EXERCISES[activeDemoIdx];
+  const matchingAnatomyCount = useMemo(() => {
+    return EXERCISES_DATABASE.filter(
+      (ex) =>
+        previewMuscles.includes(ex.primaryMuscle) ||
+        ex.secondaryMuscles.some((m) => previewMuscles.includes(m))
+    ).length;
+  }, [previewMuscles]);
+
+  const filteredCatalog = useMemo(() => {
+    const list =
+      catalogFilter === "all"
+        ? EXERCISES_DATABASE
+        : EXERCISES_DATABASE.filter((ex) => ex.equipment === catalogFilter);
+    return list.slice(0, 4);
+  }, [catalogFilter]);
+
+  const formatClock = (totalSec: number) => {
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    return [h, m, s].map((v) => String(v).padStart(2, "0")).join(":");
+  };
+
+  const heroEx = HERO_PHONE_EXERCISES[heroExIdx];
   const recommendedDays = levelIdx === 0 ? "3 hari/minggu" : levelIdx === 1 ? "4 hari/minggu" : "5 hari/minggu";
   const recommendedSplitName =
     levelIdx === 0 ? "Full Body" : levelIdx === 1 ? "Upper / Lower" : "Push Pull Legs";
 
   return (
     <div className="min-h-screen bg-[#080808] text-zinc-100 selection:bg-[#DFFF00] selection:text-black overflow-x-clip">
-      {/* 1. FIXED GLASSY NAVBAR */}
+      {/* 1. FIXED FULL-WIDTH GLASSY NAVBAR */}
       <header className={`landing-navbar ${isScrolled || isMobileMenuOpen ? "is-scrolled" : ""}`}>
         <div className="landing-navbar-inner">
           <Link href="/" className="flex items-center gap-2.5 group justify-self-start">
@@ -455,8 +298,8 @@ export default function LandingPage() {
             <a href="#fitur" className="hover:text-white transition-colors">
               Fitur
             </a>
-            <a href="#cara-kerja" className="hover:text-white transition-colors">
-              Cara Kerja
+            <a href="#tampilan" className="hover:text-white transition-colors">
+              Tampilan
             </a>
             <a href="#faq" className="hover:text-white transition-colors">
               FAQ
@@ -506,7 +349,7 @@ export default function LandingPage() {
           <div className="md:hidden border-t border-zinc-900 bg-[#0A0A0A] px-4 py-4 space-y-2">
             {[
               { href: "#fitur", label: "Fitur" },
-              { href: "#cara-kerja", label: "Cara Kerja" },
+              { href: "#tampilan", label: "Tampilan" },
               { href: "#faq", label: "FAQ" },
             ].map((item) => (
               <a
@@ -542,25 +385,44 @@ export default function LandingPage() {
       </header>
 
       <main className="pt-[72px]">
-        {/* 2. HERO SECTION */}
+        {/* 2. HERO SECTION WITH REAL INTERACTIVE PHONE FRAME */}
         <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 sm:pt-16 pb-16 sm:pb-20">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-8 items-center">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
             {/* Hero Left */}
             <div className="lg:col-span-6 space-y-6">
               <div className="text-xs font-mono uppercase tracking-[0.18em] text-zinc-500">
-                PWA Offline · Tracker &amp; Form Coach 2D
+                OFFLINE PWA · TRACKER &amp; FORM COACH 2D
               </div>
 
-              <h1 className="font-metric text-5xl sm:text-7xl lg:text-[78px] font-black uppercase leading-[0.94] tracking-tight text-white">
+              <h1 className="font-metric text-5xl sm:text-7xl lg:text-[82px] font-black uppercase leading-[0.93] tracking-tight text-white">
                 CATAT SET.
                 <br />
                 <span className="text-[#DFFF00] italic pr-2">JAGA POSTUR.</span>
               </h1>
 
               <p className="text-base text-zinc-400 leading-relaxed max-w-lg">
-                Pelacak latihan gym, penyusun jadwal 30 hari, dan koreksi postur lewat kamera HP. Langsung
-                pakai di browser tanpa bikin akun dan tetap berjalan saat sinyal di gym hilang.
+                Pelacak beban, jadwal latihan 30 hari, dan koreksi postur kamera HP dalam satu web app.
+                Langsung pakai tanpa bikin akun dan tetap jalan saat sinyal di gym hilang.
               </p>
+
+              {/* Real Fullstack Local Context Pill (IndexedDB) */}
+              {(activePlan || savedSessionCount > 0) && (
+                <div className="inline-flex flex-wrap items-center gap-2.5 px-3.5 py-2 rounded-xl bg-zinc-900/90 border border-zinc-800 text-xs text-zinc-300">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                  <span>
+                    {savedSessionCount > 0 ? `${savedSessionCount} sesi tersimpan di perangkat` : "Program aktif siap dipakai"}
+                  </span>
+                  {activePlan && (
+                    <Link
+                      href="/program"
+                      className="font-mono font-bold text-[#DFFF00] hover:underline inline-flex items-center gap-1"
+                    >
+                      <span>Lanjutkan {activePlan.name}</span>
+                      <ArrowRight className="w-3 h-3" />
+                    </Link>
+                  )}
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Link
@@ -597,128 +459,163 @@ export default function LandingPage() {
                   </div>
                 </div>
                 <div>
-                  <div className="font-metric text-3xl font-black text-white leading-none">
-                    100%
-                  </div>
+                  <div className="font-metric text-3xl font-black text-white leading-none">100%</div>
                   <div className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 mt-1.5">
-                    Lokal di HP
+                    Offline Lokal
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Hero Right: Grounded Interactive Workout Card */}
-            <div className="lg:col-span-6">
-              <div className="rounded-[26px] border border-zinc-800 bg-[#101114] p-4 sm:p-5">
-                <div className="flex items-center justify-between gap-2 pb-3 border-b border-zinc-800/80">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-center text-[#DFFF00]">
-                      <Camera className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="font-metric text-lg font-bold uppercase text-white leading-tight">
-                        {activeDemo.name}
-                      </div>
-                      <div className="text-[11px] text-zinc-500">{activeDemo.view}</div>
-                    </div>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] font-mono text-zinc-300">
-                    Pratinjau
-                  </span>
+            {/* Hero Right: Realistic Interactive Phone Mockup */}
+            <div className="lg:col-span-6 flex justify-center lg:justify-end">
+              <div className="w-full max-w-[360px] rounded-[40px] border-[6px] border-zinc-800 bg-[#0B0C0F] p-4 shadow-[0_28px_80px_rgba(0,0,0,0.75)]">
+                {/* Phone Notch & Status */}
+                <div className="flex items-center justify-between px-2 pb-3 text-[10px] font-mono text-zinc-500">
+                  <span>{formatClock(heroElapsedSec)}</span>
+                  <div className="w-20 h-4 rounded-full bg-black border border-zinc-900" />
+                  <span className="text-emerald-400">PWA</span>
                 </div>
 
-                {/* Exercise Switcher */}
-                <div className="grid grid-cols-4 gap-1.5 my-3.5">
-                  {HERO_EXERCISES.map((ex, idx) => {
-                    const active = idx === activeDemoIdx;
-                    return (
+                {/* Inner Screen */}
+                <div className="rounded-[28px] bg-[#111216] border border-white/[0.06] p-4 space-y-4">
+                  {/* Top Bar */}
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <div className="text-[10px] font-mono uppercase tracking-widest text-zinc-500">
+                        SESI AKTIF · {heroEx.rir}
+                      </div>
+                      <div className="font-metric text-xl font-black uppercase text-white leading-tight mt-0.5">
+                        {heroEx.name}
+                      </div>
+                      <div className="text-[11px] text-zinc-400">{heroEx.muscle}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setHeroCameraPreview((v) => !v)}
+                      className={`w-9 h-9 rounded-xl border flex items-center justify-center transition-colors ${
+                        heroCameraPreview
+                          ? "bg-[#DFFF00] border-[#DFFF00] text-black"
+                          : "bg-zinc-900 border-zinc-800 hover:border-[#DFFF00]/60 text-[#DFFF00]"
+                      }`}
+                      title="Pratinjau Form Coach 2D"
+                    >
+                      <Camera className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {heroCameraPreview && (
+                    <div className="px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between text-[11px] font-mono text-emerald-300">
+                      <span>FORM 2D · PARALEL OK</span>
+                      <span className="font-bold text-[#DFFF00]">92°</span>
+                    </div>
+                  )}
+
+                  {/* Quick Exercise Tabs */}
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {HERO_PHONE_EXERCISES.map((ex, idx) => (
                       <button
                         key={ex.id}
                         type="button"
-                        onClick={() => handleSelectDemo(idx)}
-                        className={`h-9 rounded-xl text-xs font-metric font-bold uppercase tracking-wide transition-colors ${
-                          active
+                        onClick={() => handleSelectHeroEx(idx)}
+                        className={`h-8 rounded-xl text-[11px] font-metric font-bold uppercase tracking-wide transition-colors ${
+                          idx === heroExIdx
                             ? "bg-[#DFFF00] text-black"
-                            : "bg-zinc-900 text-zinc-400 hover:text-white border border-zinc-800/80"
+                            : "bg-zinc-900 text-zinc-400 hover:text-white border border-zinc-800"
                         }`}
                       >
                         {ex.short}
                       </button>
-                    );
-                  })}
-                </div>
-
-                <PostureDiagram exerciseId={activeDemo.id} angleValue={activeDemo.angleValue} />
-
-                <div className="mt-3 p-3 rounded-2xl bg-[#0A0B0D] border border-zinc-800/80 space-y-2">
-                  <p className="text-xs text-zinc-300 leading-relaxed">{activeDemo.cue}</p>
-                  <div className="flex flex-wrap gap-1.5">
-                    {activeDemo.checks.map((chk) => (
-                      <span
-                        key={chk}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-800 text-[11px] text-zinc-300"
-                      >
-                        <Check className="w-3 h-3 text-[#DFFF00]" />
-                        {chk}
-                      </span>
                     ))}
                   </div>
-                </div>
 
-                <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-                  <div className="p-2.5 rounded-xl bg-zinc-900/80 border border-zinc-800/70">
-                    <div className="text-[10px] font-mono text-zinc-500 uppercase">SET</div>
-                    <div className="font-metric text-xl font-black text-white">
-                      {demoSetNumber}
-                      <span className="text-zinc-500 text-sm">/4</span>
+                  {/* Live Set & Weight Controls */}
+                  <div className="grid grid-cols-3 gap-2 text-center pt-1">
+                    <div className="p-2.5 rounded-2xl bg-[#0A0B0D] border border-zinc-800/80">
+                      <div className="text-[10px] font-mono text-zinc-500">SET</div>
+                      <div className="font-metric text-2xl font-black text-white mt-0.5">
+                        {heroSetNum}
+                        <span className="text-zinc-600 text-sm">/4</span>
+                      </div>
+                    </div>
+                    <div className="p-2.5 rounded-2xl bg-[#0A0B0D] border border-zinc-800/80">
+                      <div className="text-[10px] font-mono text-zinc-500">REPS</div>
+                      <div className="font-metric text-2xl font-black text-white mt-0.5">{heroEx.reps}</div>
+                    </div>
+                    <div className="p-2.5 rounded-2xl bg-[#0A0B0D] border border-zinc-800/80">
+                      <div className="text-[10px] font-mono text-zinc-500">BEBAN</div>
+                      <div className="font-metric text-2xl font-black text-[#DFFF00] mt-0.5">
+                        {heroWeight}
+                        <span className="text-[11px] ml-0.5">KG</span>
+                      </div>
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-zinc-900/80 border border-zinc-800/70">
-                    <div className="text-[10px] font-mono text-zinc-500 uppercase">
-                      {activeDemo.id === "plank" ? "DETIK" : "REPS"}
-                    </div>
-                    <div className="font-metric text-xl font-black text-white">{activeDemo.reps}</div>
+
+                  {/* Real Weight Stepper */}
+                  <div className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-xl bg-[#0A0B0D] border border-zinc-800/80">
+                    <button
+                      type="button"
+                      onClick={() => setHeroWeight((w) => Math.max(0, w - 2.5))}
+                      aria-label="Kurangi beban 2.5 kg"
+                      className="w-9 h-9 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-200 flex items-center justify-center transition-colors"
+                    >
+                      <Minus className="w-4 h-4" />
+                    </button>
+                    <span className="text-[11px] font-mono text-zinc-400">ATUR BEBAN (±2,5 KG)</span>
+                    <button
+                      type="button"
+                      onClick={() => setHeroWeight((w) => w + 2.5)}
+                      aria-label="Tambah beban 2.5 kg"
+                      className="w-9 h-9 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-200 flex items-center justify-center transition-colors"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </button>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-zinc-900/80 border border-zinc-800/70">
-                    <div className="text-[10px] font-mono text-zinc-500 uppercase">BEBAN</div>
-                    <div className="font-metric text-xl font-black text-[#DFFF00]">
-                      {activeDemo.weightKg > 0 ? `${activeDemo.weightKg} KG` : "BW"}
+
+                  {/* Interactive Tactile DONE Circle/Pill */}
+                  <div className="pt-1 flex flex-col items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={handleHeroDoneSet}
+                      className={`w-28 h-28 rounded-full font-metric font-black uppercase tracking-wider text-lg flex flex-col items-center justify-center transition-all active:scale-95 ${
+                        justLoggedSet
+                          ? "bg-emerald-400 text-black scale-105"
+                          : "bg-[#DFFF00] hover:bg-[#e8ff4d] text-black"
+                      }`}
+                    >
+                      {justLoggedSet ? (
+                        <>
+                          <CheckCircle2 className="w-6 h-6 stroke-[2.8]" />
+                          <span className="text-xs mt-0.5">TERCATAT</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>DONE</span>
+                          <span className="text-[10px] font-mono font-bold text-black/70">
+                            SET {heroSetNum}
+                          </span>
+                        </>
+                      )}
+                    </button>
+
+                    {/* Live Rest Bar */}
+                    <div className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl bg-[#0A0B0D] border border-zinc-800/80 text-[11px] font-mono">
+                      <span className="inline-flex items-center gap-1.5 text-zinc-400">
+                        <Timer className="w-3.5 h-3.5 text-[#DFFF00]" />
+                        <span>{heroRestSec > 0 ? "ISTIRAHAT OTOT" : "REST TIMER SIAP"}</span>
+                      </span>
+                      <span className="font-bold text-white tabular-nums">
+                        {heroRestSec > 0 ? `00:${String(heroRestSec).padStart(2, "0")}` : "01:00"}
+                      </span>
                     </div>
                   </div>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={handleDemoDoneSet}
-                  className={`mt-3 w-full h-11 rounded-xl font-metric font-black uppercase tracking-wider text-sm flex items-center justify-center gap-2 transition-colors ${
-                    justLoggedSet
-                      ? "bg-emerald-400 text-black"
-                      : "bg-[#DFFF00] hover:bg-[#e8ff4d] text-black"
-                  }`}
-                >
-                  {justLoggedSet ? (
-                    <>
-                      <CheckCircle2 className="w-4 h-4 stroke-[2.5]" />
-                      <span>Set Tercatat · Rest {demoRestSeconds}d</span>
-                    </>
-                  ) : demoRestSeconds > 0 ? (
-                    <>
-                      <Timer className="w-4 h-4 stroke-[2.5]" />
-                      <span>Istirahat {demoRestSeconds}d · Set Berikutnya</span>
-                    </>
-                  ) : (
-                    <>
-                      <Check className="w-4 h-4 stroke-[2.8]" />
-                      <span>Coba Tandai Set Selesai</span>
-                    </>
-                  )}
-                </button>
               </div>
             </div>
           </div>
         </section>
 
-        {/* 3. CLEAN MARQUEE STRIP */}
+        {/* 3. SMOOTH MARQUEE STRIP */}
         <section
           aria-label="Ringkasan fitur"
           className="border-y border-zinc-900 bg-[#0B0C0E] py-3.5 overflow-hidden select-none"
@@ -735,13 +632,13 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* 4. FOCUSED 5-CARD BENTO GRID (#fitur) */}
+        {/* 4. REAL-PRODUCT BENTO GRID (#fitur) */}
         <section id="fitur" className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24">
           <Reveal>
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-end mb-10 sm:mb-14">
               <div className="lg:col-span-7 space-y-3">
                 <div className="text-xs font-mono uppercase tracking-[0.18em] text-zinc-500">
-                  FITUR UTAMA
+                  APA YANG ADA DI DALAM
                 </div>
                 <h2 className="font-metric text-4xl sm:text-5xl font-black uppercase leading-[0.96] text-white">
                   Fokus ke latihan,
@@ -750,63 +647,65 @@ export default function LandingPage() {
                 </h2>
               </div>
               <p className="lg:col-span-5 text-sm sm:text-base text-zinc-400 leading-relaxed">
-                Dari pilih alat sampai catat progres mingguan, semuanya disusun ringkas agar tetap nyaman
-                dipakai di sela-sela waktu istirahat set.
+                Coba langsung komponen asli Ayo-Olahraga di bawah ini—dari peta anatomi otot sampai daftar
+                gerakan dan simulator jadwal 30 hari.
               </p>
             </div>
           </Reveal>
 
-          {/* Row 1: 7 + 5 */}
+          {/* Row 1: 7 + 5 (Real BodyAnatomyMap + Solid Volt Generator) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-5">
-            {/* 01 / Tracker & Split */}
+            {/* 01 / REAL INTERACTIVE BODY ANATOMY MAP */}
             <Reveal className="lg:col-span-7">
-              <div className="h-full rounded-[24px] border border-zinc-800 hover:border-zinc-700 bg-[#101114] p-6 sm:p-7 flex flex-col justify-between gap-6 transition-all duration-300 ease-out hover:-translate-y-1.5">
-                <div>
-                  <div className="text-[11px] font-mono uppercase tracking-widest text-zinc-500 mb-2">
-                    01 / TRACKER LATIHAN
+              <div className="h-full rounded-[24px] border border-white/[0.08] hover:border-zinc-700 bg-[#101114] p-6 sm:p-7 grid grid-cols-1 md:grid-cols-12 gap-6 items-center transition-all duration-300 ease-out hover:-translate-y-1.5">
+                <div className="md:col-span-6 space-y-4">
+                  <div className="text-[11px] font-mono uppercase tracking-widest text-zinc-500">
+                    01 / PETA OTOT INTERAKTIF
                   </div>
-                  <h3 className="font-metric text-2xl sm:text-3xl font-black uppercase text-white">
-                    Pilih alat, pilih otot, langsung mulai.
+                  <h3 className="font-metric text-2xl sm:text-3xl font-black uppercase text-white leading-tight">
+                    Klik otot langsung di tubuh.
                   </h3>
-                  <p className="text-sm text-zinc-400 mt-2 max-w-lg leading-relaxed">
-                    Tombol beban dan repetisi dibuat besar untuk satu tangan, dilengkapi timer istirahat
-                    otomatis serta saran kenaikan beban dari sesi terakhir.
+                  <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                    Sentuh bagian tubuh di samping atau tombol di bawah untuk menyaring katalog gerakan secara
+                    instan.
                   </p>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {QUICK_MUSCLES.map((m) => {
+                      const active = previewMuscles.includes(m.value);
+                      return (
+                        <button
+                          key={m.label}
+                          type="button"
+                          onClick={() => handleTogglePreviewMuscle(m.value)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+                            active
+                              ? "bg-[#DFFF00] text-black border-[#DFFF00]"
+                              : "bg-[#0A0B0D] text-zinc-300 border-zinc-800 hover:border-zinc-700"
+                          }`}
+                        >
+                          {m.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#DFFF00]/10 border border-[#DFFF00]/30 text-xs font-mono font-bold text-[#DFFF00]">
+                    <span>{matchingAnatomyCount} GERAKAN COCOK UNTUK OTOT TERPILIH</span>
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  {[
-                    { name: "FULL BODY", sub: "3 hari · Pemula", sets: "18 set" },
-                    { name: "UPPER / LOWER", sub: "4 hari · Seimbang", sets: "20 set" },
-                    { name: "PUSH PULL LEGS", sub: "5 hari · Volume", sets: "22 set" },
-                  ].map((split, idx) => {
-                    const active = selectedSplit === idx;
-                    return (
-                      <button
-                        key={split.name}
-                        type="button"
-                        onClick={() => setSelectedSplit(idx)}
-                        className={`text-left p-4 rounded-2xl border transition-all duration-200 hover:-translate-y-0.5 ${
-                          active
-                            ? "bg-[#DFFF00] text-black border-[#DFFF00]"
-                            : "bg-[#0A0B0D] text-zinc-200 border-zinc-800 hover:border-zinc-700"
-                        }`}
-                      >
-                        <div className={`text-[10px] font-mono uppercase ${active ? "text-black/70" : "text-zinc-500"}`}>
-                          {split.sets}
-                        </div>
-                        <div className="font-metric text-lg font-black uppercase mt-1">{split.name}</div>
-                        <div className={`text-xs mt-0.5 ${active ? "text-black/80" : "text-zinc-400"}`}>
-                          {split.sub}
-                        </div>
-                      </button>
-                    );
-                  })}
+                {/* Real SVG Anatomy Component */}
+                <div className="md:col-span-6 rounded-2xl bg-[#090A0D] border border-zinc-800/80 p-3">
+                  <MuscleIllustration
+                    selectedMuscles={previewMuscles}
+                    onToggleMuscle={handleTogglePreviewMuscle}
+                  />
                 </div>
               </div>
             </Reveal>
 
-            {/* 02 / Solid Volt Program Generator */}
+            {/* 02 / SIGNATURE SOLID VOLT PROGRAM GENERATOR */}
             <Reveal delay={60} className="lg:col-span-5">
               <div className="h-full rounded-[24px] bg-[#DFFF00] text-black p-6 sm:p-7 flex flex-col justify-between gap-5 transition-transform duration-300 ease-out hover:-translate-y-1.5">
                 <div>
@@ -847,59 +746,93 @@ export default function LandingPage() {
                     <span className="font-bold text-black">{PROGRAM_EQUIP[equipIdx]} ↻</span>
                   </button>
 
-                  <Link
-                    href="/program/new"
-                    className="mt-2 w-full flex items-center justify-between px-4 h-11 rounded-xl bg-[#080808] hover:bg-zinc-900 text-[#DFFF00] font-mono text-xs font-bold transition-colors"
-                  >
+                  <div className="mt-2 w-full flex items-center justify-between px-4 h-11 rounded-xl bg-[#080808] text-[#DFFF00] font-mono text-xs font-bold">
                     <span>
                       {recommendedSplitName} · {recommendedDays}
                     </span>
-                    <ArrowRight className="w-4 h-4" />
-                  </Link>
+                    <span className="text-[10px] text-zinc-400">RIR 2 · DELOAD</span>
+                  </div>
                 </div>
               </div>
             </Reveal>
           </div>
 
-          {/* Row 2: 3 Clean Cards (Kamera 2D, Volume Otot, Offline & Backup) */}
+          {/* Row 2: 3 Interactive Cards (Live Catalog, Rising Volume Bars, Form Coach + Offline) */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {/* 03 / Kamera 2D Jujur (Tier A/B/C) */}
+            {/* 03 / LIVE 46-EXERCISE CATALOG */}
             <Reveal>
-              <div className="h-full rounded-[24px] border border-zinc-800 hover:border-zinc-700 bg-[#101114] p-6 flex flex-col justify-between gap-5 transition-all duration-300 ease-out hover:-translate-y-1.5">
+              <div className="h-full rounded-[24px] border border-white/[0.08] hover:border-zinc-700 bg-[#101114] p-6 flex flex-col justify-between gap-4 transition-all duration-300 ease-out hover:-translate-y-1.5">
                 <div>
                   <div className="text-[11px] font-mono uppercase tracking-widest text-zinc-500 mb-2">
-                    03 / FORM COACH 2D
+                    03 / KATALOG GERAKAN
                   </div>
                   <h3 className="font-metric text-2xl font-black uppercase text-white">
-                    Koreksi postur lokal tanpa upload video.
+                    {EXERCISES_DATABASE.length} gerakan.{" "}
+                    <span className="text-[#DFFF00] italic">Siap dipakai.</span>
                   </h3>
-                  <p className="text-xs sm:text-sm text-zinc-400 mt-2 leading-relaxed">
-                    Berjalan via MediaPipe di perangkatmu dengan pembagian akurasi yang jelas:
-                  </p>
                 </div>
-                <div className="space-y-1.5 text-xs">
-                  <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#0A0B0D] border border-zinc-800/80">
-                    <span className="font-mono font-bold text-[#DFFF00]">TIER A</span>
-                    <span className="text-zinc-300">Squat, Push-Up, RDL, Plank</span>
-                  </div>
-                  <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#0A0B0D] border border-zinc-800/80">
-                    <span className="font-mono font-bold text-emerald-400">TIER B</span>
-                    <span className="text-zinc-300">Curl, Press, Row, Pull-Up</span>
-                  </div>
-                  <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#0A0B0D] border border-zinc-800/80">
-                    <span className="font-mono font-bold text-zinc-400">TIER C</span>
-                    <span className="text-zinc-300">Penghitung rep &amp; tempo</span>
-                  </div>
+
+                {/* Live Filter Pills */}
+                <div className="flex flex-wrap gap-1.5">
+                  {CATALOG_FILTERS.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setCatalogFilter(f.id)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-mono transition-colors ${
+                        catalogFilter === f.id
+                          ? "bg-[#DFFF00] text-black font-bold"
+                          : "bg-[#0A0B0D] text-zinc-400 border border-zinc-800 hover:text-white"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Interactive Real Exercise Rows */}
+                <div className="space-y-1.5">
+                  {filteredCatalog.map((ex) => {
+                    const checked = checkedCatalogIds.includes(ex.id);
+                    return (
+                      <button
+                        key={ex.id}
+                        type="button"
+                        onClick={() => handleToggleCatalogItem(ex.id)}
+                        className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0A0B0D] border border-zinc-800/80 hover:border-zinc-700 text-left transition-colors"
+                      >
+                        <div className="min-w-0">
+                          <div
+                            className={`text-xs font-medium truncate ${
+                              checked ? "line-through text-zinc-500" : "text-zinc-200"
+                            }`}
+                          >
+                            {ex.name}
+                          </div>
+                          <div className="text-[10px] text-zinc-500">{ex.primaryMuscleName}</div>
+                        </div>
+                        <span
+                          className={`shrink-0 px-2 py-0.5 rounded font-mono text-[10px] font-bold ${
+                            checked
+                              ? "bg-[#DFFF00] text-black"
+                              : "bg-zinc-900 text-zinc-400 border border-zinc-800"
+                          }`}
+                        >
+                          {checked ? "DONE" : "3×10"}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </Reveal>
 
-            {/* 04 / Volume Otot */}
+            {/* 04 / VOLUME MINGGUAN WITH RISING BARS */}
             <Reveal delay={60}>
-              <div className="group h-full rounded-[24px] border border-zinc-800 hover:border-zinc-700 bg-[#101114] p-6 flex flex-col justify-between gap-5 transition-all duration-300 ease-out hover:-translate-y-1.5">
+              <div className="group h-full rounded-[24px] border border-white/[0.08] hover:border-zinc-700 bg-[#101114] p-6 flex flex-col justify-between gap-5 transition-all duration-300 ease-out hover:-translate-y-1.5">
                 <div>
                   <div className="text-[11px] font-mono uppercase tracking-widest text-zinc-500 mb-2">
-                    04 / ANATOMI &amp; VOLUME
+                    04 / PROGRES &amp; VOLUME
                   </div>
                   <h3 className="font-metric text-2xl font-black uppercase text-white">
                     Pantau set mingguan tiap otot.
@@ -909,7 +842,7 @@ export default function LandingPage() {
                     dan TDEE.
                   </p>
                 </div>
-                <div className="grid grid-cols-5 gap-2 h-24 p-3 rounded-xl bg-[#0A0B0D] border border-zinc-800/80">
+                <div className="grid grid-cols-5 gap-2 h-28 p-3 rounded-xl bg-[#0A0B0D] border border-zinc-800/80">
                   {[
                     { label: "Dada", h: "68%", accent: false, delay: "0ms" },
                     { label: "Pung", h: "82%", accent: false, delay: "70ms" },
@@ -935,33 +868,39 @@ export default function LandingPage() {
               </div>
             </Reveal>
 
-            {/* 05 / Offline & Backup */}
+            {/* 05 / FORM COACH 2D + OFFLINE BACKUP */}
             <Reveal delay={120}>
-              <div className="h-full rounded-[24px] border border-zinc-800 hover:border-zinc-700 bg-[#101114] p-6 flex flex-col justify-between gap-5 transition-all duration-300 ease-out hover:-translate-y-1.5">
+              <div className="h-full rounded-[24px] border border-white/[0.08] hover:border-zinc-700 bg-[#101114] p-6 flex flex-col justify-between gap-5 transition-all duration-300 ease-out hover:-translate-y-1.5">
                 <div>
                   <div className="text-[11px] font-mono uppercase tracking-widest text-zinc-500 mb-2">
-                    05 / OFFLINE &amp; BACKUP
+                    05 / FORM COACH &amp; OFFLINE
                   </div>
                   <h3 className="font-metric text-2xl font-black uppercase text-white">
-                    Data milikmu, bukan di cloud orang lain.
+                    Kamera lokal &amp; data milikmu.
                   </h3>
                   <p className="text-xs sm:text-sm text-zinc-400 mt-2 leading-relaxed">
-                    Tersimpan di perangkat secara offline. Mau ganti HP? Ekspor dan pulihkan semua riwayat
-                    dalam satu file JSON.
+                    MediaPipe 2D berjalan di browser tanpa upload video. Riwayat tersimpan lokal dan bisa
+                    diekspor ke JSON kapan saja.
                   </p>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="p-3 rounded-xl bg-[#0A0B0D] border border-zinc-800/80 flex items-center gap-2">
-                    <WifiOff className="w-4 h-4 text-[#DFFF00] shrink-0" />
-                    <span className="text-[11px] font-mono text-zinc-300">Offline PWA</span>
+                <div className="space-y-1.5 text-xs">
+                  <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#0A0B0D] border border-zinc-800/80">
+                    <span className="font-mono font-bold text-[#DFFF00]">TIER A</span>
+                    <span className="text-zinc-300">Squat, Push-Up, RDL, Plank</span>
                   </div>
-                  <div className="p-3 rounded-xl bg-[#0A0B0D] border border-zinc-800/80 flex items-center gap-2">
-                    <HardDrive className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <span className="text-[11px] font-mono text-zinc-300">Backup JSON</span>
+                  <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#0A0B0D] border border-zinc-800/80">
+                    <span className="font-mono font-bold text-emerald-400">TIER B/C</span>
+                    <span className="text-zinc-300">Curl, Press, Row, Rep Counter</span>
                   </div>
-                  <div className="col-span-2 p-2.5 rounded-xl bg-[#0A0B0D] border border-zinc-800/80 flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4 text-zinc-400 shrink-0" />
-                    <span className="text-[11px] text-zinc-400">Tanpa registrasi &amp; tanpa iklan</span>
+                  <div className="grid grid-cols-2 gap-1.5 pt-1">
+                    <div className="p-2.5 rounded-xl bg-[#0A0B0D] border border-zinc-800/80 flex items-center gap-1.5">
+                      <WifiOff className="w-3.5 h-3.5 text-[#DFFF00] shrink-0" />
+                      <span className="text-[10px] font-mono text-zinc-300">Offline PWA</span>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-[#0A0B0D] border border-zinc-800/80 flex items-center gap-1.5">
+                      <HardDrive className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <span className="text-[10px] font-mono text-zinc-300">Backup JSON</span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -969,30 +908,200 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* 5. CARA KERJA RINGKAS (#cara-kerja) */}
-        <section id="cara-kerja" className="border-y border-zinc-900 bg-[#0B0C0E] py-16 sm:py-20">
+        {/* 5. CROPPED 4-PHONE SCREEN GALLERY (#tampilan) */}
+        <section id="tampilan" className="border-y border-zinc-900 bg-[#0B0C0E] pt-16 sm:pt-20 pb-14">
           <div className="max-w-6xl mx-auto px-4 sm:px-6">
             <Reveal>
-              <div className="mb-10">
-                <div className="text-xs font-mono uppercase tracking-[0.18em] text-zinc-500 mb-2">
-                  ALUR PAKAI
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-12">
+                <div>
+                  <div className="text-xs font-mono uppercase tracking-[0.18em] text-zinc-500 mb-2">
+                    TAMPILAN DI DALAM APLIKASI
+                  </div>
+                  <h2 className="font-metric text-3xl sm:text-5xl font-black uppercase text-white leading-tight">
+                    Satu alur dari <span className="text-[#DFFF00] italic">pemanasan sampai backup.</span>
+                  </h2>
                 </div>
-                <h2 className="font-metric text-3xl sm:text-4xl font-black uppercase text-white">
-                  Empat langkah langsung jalan.
-                </h2>
+                <Link
+                  href="/tracker"
+                  className="text-xs font-mono font-bold text-zinc-400 hover:text-[#DFFF00] inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <span>BUKA APLIKASI PENUH</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                {WORKFLOW_STEPS.map((s) => (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                {/* Screen 1: Pilih Alat */}
+                <button
+                  type="button"
+                  onClick={() => setActiveScreenIdx(0)}
+                  className="group block text-left w-full"
+                >
                   <div
-                    key={s.num}
-                    className="rounded-2xl border border-zinc-800/80 hover:border-zinc-700 bg-[#101114] p-5 space-y-2.5 transition-all duration-300 ease-out hover:-translate-y-1.5"
+                    className={`h-60 rounded-t-[30px] border-t-[5px] border-x-[5px] bg-[#101114] p-4 overflow-hidden transition-all duration-300 ease-out group-hover:-translate-y-2 ${
+                      activeScreenIdx === 0 ? "border-[#DFFF00]/70 -translate-y-1.5" : "border-zinc-800"
+                    }`}
                   >
-                    <div className="font-mono text-xs font-bold text-[#DFFF00]">{s.num}</div>
-                    <h3 className="font-metric text-xl font-bold uppercase text-white">{s.title}</h3>
-                    <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">{s.desc}</p>
+                    <div className="w-14 h-1.5 rounded-full bg-zinc-800 mx-auto mb-4" />
+                    <div className="text-[10px] font-mono text-zinc-500 mb-2">LANGKAH 01 · ALAT</div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {["Barbell", "Dumbbell", "Bodyweight", "Kettlebell"].map((eq, i) => (
+                        <div
+                          key={eq}
+                          className={`p-2.5 rounded-xl border text-[11px] font-metric font-bold uppercase ${
+                            i < 3
+                              ? "border-[#DFFF00]/50 bg-[#DFFF00]/10 text-[#DFFF00]"
+                              : "border-zinc-800 bg-zinc-900 text-zinc-400"
+                          }`}
+                        >
+                          {eq}
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                ))}
+                  <div
+                    className={`border-t pt-3 text-center text-[11px] font-mono uppercase tracking-widest transition-colors ${
+                      activeScreenIdx === 0
+                        ? "border-[#DFFF00]/60 text-[#DFFF00]"
+                        : "border-zinc-800 text-zinc-400 group-hover:text-white"
+                    }`}
+                  >
+                    01 · PILIH ALAT &amp; OTOT
+                  </div>
+                </button>
+
+                {/* Screen 2: Live Tracker */}
+                <button
+                  type="button"
+                  onClick={() => setActiveScreenIdx(1)}
+                  className="group block text-left w-full"
+                >
+                  <div
+                    className={`h-60 rounded-t-[30px] border-t-[5px] border-x-[5px] bg-[#101114] p-4 overflow-hidden transition-all duration-300 ease-out group-hover:-translate-y-2 ${
+                      activeScreenIdx === 1 ? "border-[#DFFF00]/70 -translate-y-1.5" : "border-zinc-800"
+                    }`}
+                  >
+                    <div className="w-14 h-1.5 rounded-full bg-zinc-800 mx-auto mb-4" />
+                    <div className="text-[10px] font-mono text-[#DFFF00] mb-2">LIVE SET LOGGER</div>
+                    <div className="space-y-1.5">
+                      {[
+                        { set: "SET 1", val: "60 kg × 10", done: true },
+                        { set: "SET 2", val: "65 kg × 10", done: true },
+                        { set: "SET 3", val: "70 kg × 8", done: false },
+                      ].map((r) => (
+                        <div
+                          key={r.set}
+                          className="flex items-center justify-between px-2.5 py-2 rounded-lg bg-[#090A0D] border border-zinc-800 text-[11px]"
+                        >
+                          <span className="font-mono text-zinc-500">{r.set}</span>
+                          <span className="font-bold text-white">{r.val}</span>
+                          <span
+                            className={`w-4 h-4 rounded flex items-center justify-center ${
+                              r.done ? "bg-[#DFFF00] text-black" : "border border-zinc-700"
+                            }`}
+                          >
+                            {r.done && <Check className="w-3 h-3 stroke-[3]" />}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div
+                    className={`border-t pt-3 text-center text-[11px] font-mono uppercase tracking-widest transition-colors ${
+                      activeScreenIdx === 1
+                        ? "border-[#DFFF00]/60 text-[#DFFF00]"
+                        : "border-zinc-800 text-zinc-400 group-hover:text-white"
+                    }`}
+                  >
+                    02 · CATAT SET &amp; REST
+                  </div>
+                </button>
+
+                {/* Screen 3: Form Coach */}
+                <button
+                  type="button"
+                  onClick={() => setActiveScreenIdx(2)}
+                  className="group block text-left w-full"
+                >
+                  <div
+                    className={`h-60 rounded-t-[30px] border-t-[5px] border-x-[5px] bg-[#101114] p-4 overflow-hidden transition-all duration-300 ease-out group-hover:-translate-y-2 ${
+                      activeScreenIdx === 2 ? "border-[#DFFF00]/70 -translate-y-1.5" : "border-zinc-800"
+                    }`}
+                  >
+                    <div className="w-14 h-1.5 rounded-full bg-zinc-800 mx-auto mb-4" />
+                    <div className="flex items-center justify-between text-[10px] font-mono mb-2">
+                      <span className="text-zinc-500">FORM COACH 2D</span>
+                      <span className="text-emerald-400">LOKAL</span>
+                    </div>
+                    <div className="rounded-xl bg-[#090A0D] border border-zinc-800 p-3 space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-white">Back Squat</span>
+                        <span className="font-mono text-xs font-bold text-[#DFFF00]">92°</span>
+                      </div>
+                      <div className="space-y-1 text-[10px] text-emerald-300">
+                        <div className="flex items-center gap-1.5">
+                          <Check className="w-3 h-3" /> Kedalaman paralel OK
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <Check className="w-3 h-3" /> Torso stabil
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div
+                    className={`border-t pt-3 text-center text-[11px] font-mono uppercase tracking-widest transition-colors ${
+                      activeScreenIdx === 2
+                        ? "border-[#DFFF00]/60 text-[#DFFF00]"
+                        : "border-zinc-800 text-zinc-400 group-hover:text-white"
+                    }`}
+                  >
+                    03 · KAMERA POSTUR 2D
+                  </div>
+                </button>
+
+                {/* Screen 4: Program 30 Hari */}
+                <button
+                  type="button"
+                  onClick={() => setActiveScreenIdx(3)}
+                  className="group block text-left w-full"
+                >
+                  <div
+                    className={`h-60 rounded-t-[30px] border-t-[5px] border-x-[5px] bg-[#101114] p-4 overflow-hidden transition-all duration-300 ease-out group-hover:-translate-y-2 ${
+                      activeScreenIdx === 3 ? "border-[#DFFF00]/70 -translate-y-1.5" : "border-zinc-800"
+                    }`}
+                  >
+                    <div className="w-14 h-1.5 rounded-full bg-zinc-800 mx-auto mb-4" />
+                    <div className="text-[10px] font-mono text-zinc-500 mb-2">PROGRAM 30 HARI</div>
+                    <div className="space-y-1.5">
+                      {[
+                        { day: "Senin", label: "Upper Body A", active: true },
+                        { day: "Selasa", label: "Lower Body A", active: false },
+                        { day: "Kamis", label: "Upper Body B", active: false },
+                      ].map((d) => (
+                        <div
+                          key={d.day}
+                          className={`px-2.5 py-2 rounded-lg border text-[11px] flex items-center justify-between ${
+                            d.active
+                              ? "bg-[#DFFF00] text-black border-[#DFFF00] font-bold"
+                              : "bg-[#090A0D] text-zinc-300 border-zinc-800"
+                          }`}
+                        >
+                          <span>{d.day}</span>
+                          <span className="text-[10px] font-mono">{d.label}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div
+                    className={`border-t pt-3 text-center text-[11px] font-mono uppercase tracking-widest transition-colors ${
+                      activeScreenIdx === 3
+                        ? "border-[#DFFF00]/60 text-[#DFFF00]"
+                        : "border-zinc-800 text-zinc-400 group-hover:text-white"
+                    }`}
+                  >
+                    04 · JADWAL 30 HARI
+                  </div>
+                </button>
               </div>
             </Reveal>
           </div>
@@ -1002,9 +1111,7 @@ export default function LandingPage() {
         <section id="faq" className="max-w-3xl mx-auto px-4 sm:px-6 py-16 sm:py-24">
           <Reveal>
             <div className="mb-8">
-              <div className="text-xs font-mono uppercase tracking-[0.18em] text-zinc-500 mb-2">
-                FAQ
-              </div>
+              <div className="text-xs font-mono uppercase tracking-[0.18em] text-zinc-500 mb-2">FAQ</div>
               <h2 className="font-metric text-3xl sm:text-4xl font-black uppercase text-white">
                 Pertanyaan yang sering muncul.
               </h2>
@@ -1034,9 +1141,7 @@ export default function LandingPage() {
                       />
                     </button>
                     {isOpen && (
-                      <div className="px-5 pb-5 text-sm text-zinc-400 leading-relaxed">
-                        {item.a}
-                      </div>
+                      <div className="px-5 pb-5 text-sm text-zinc-400 leading-relaxed">{item.a}</div>
                     )}
                   </div>
                 );
@@ -1066,7 +1171,7 @@ export default function LandingPage() {
               <div className="lg:col-span-5 flex flex-col gap-3">
                 <Link
                   href="/tracker"
-                  className="group w-full h-13 py-3.5 px-6 rounded-2xl bg-[#080808] hover:bg-zinc-900 text-white flex items-center justify-between transition-colors"
+                  className="group w-full py-3.5 px-6 rounded-2xl bg-[#080808] hover:bg-zinc-900 text-white flex items-center justify-between transition-colors"
                 >
                   <span className="font-metric text-lg font-black uppercase tracking-wide">
                     Buka Tracker Latihan
@@ -1076,7 +1181,7 @@ export default function LandingPage() {
 
                 <Link
                   href="/program/new"
-                  className="group w-full h-13 py-3.5 px-6 rounded-2xl bg-[#080808] hover:bg-zinc-900 text-white flex items-center justify-between transition-colors"
+                  className="group w-full py-3.5 px-6 rounded-2xl bg-[#080808] hover:bg-zinc-900 text-white flex items-center justify-between transition-colors"
                 >
                   <span className="font-metric text-lg font-black uppercase tracking-wide">
                     Susun Program 30 Hari

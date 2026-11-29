@@ -51,7 +51,7 @@ interface BodyAnatomyMapProps {
   onSelectAll?: () => void;
 }
 
-const MuscleIllustration = ({
+export const MuscleIllustration = ({
   selectedMuscles,
   onToggleMuscle,
 }: {
