@@ -1,5 +1,6 @@
 import { ExerciseAttributeValueEnum } from "@/components/muscles/types";
 import { NEW_EXERCISES } from "./new-exercises";
+import { EXPANDED_EXERCISES } from "./expanded-exercises";
 
 export interface ExerciseDetail {
   id: string;
@@ -12,6 +13,7 @@ export interface ExerciseDetail {
   secondaryMuscles: ExerciseAttributeValueEnum[];
   secondaryMuscleNames: string[];
   difficulty: "Pemula" | "Menengah" | "Lanjutan";
+  trackingMode?: "reps" | "time";
   videoUrl?: string;
   fullVideoImageUrl?: string;
   summary: string;
@@ -1901,7 +1903,18 @@ const BASE_EXERCISES: ExerciseDetail[] = [
   }
 ];
 
+const TIME_BASED_EXERCISE_IDS = new Set([
+  "bw-plank",
+  "plate-pinch-carry",
+]);
+
+export function getDefaultTrackingMode(exercise: ExerciseDetail): "reps" | "time" {
+  if (exercise.trackingMode) return exercise.trackingMode;
+  return TIME_BASED_EXERCISE_IDS.has(exercise.id) ? "time" : "reps";
+}
+
 export const EXERCISES_DATABASE: ExerciseDetail[] = [
   ...BASE_EXERCISES,
   ...NEW_EXERCISES,
+  ...EXPANDED_EXERCISES,
 ];

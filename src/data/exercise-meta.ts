@@ -10,6 +10,9 @@
  * Ini filter kehati-hatian sederhana, BUKAN penilaian medis.
  */
 
+import { EXPANDED_EXERCISES } from "./expanded-exercises";
+import type { ExerciseDetail } from "./exercises";
+
 export type MovementPattern =
   | "squat" | "lunge" | "hinge" | "hinge-ballistic"
   | "h-push" | "v-push" | "dip" | "h-pull" | "v-pull"
@@ -108,4 +111,132 @@ export const EXERCISE_META: Record<string, ExerciseMeta> = {
   "db-glute-bridge":               m("bridge", "accessory", 1, 1, "external", [10, 20], false, false, []),
   "db-standing-calf-raise":        m("calf", "accessory", 1, 1, "external", [10, 20], false, false, ["ankle"]),
   "db-overhead-triceps-extension": m("elbow-extension", "accessory", 1, 1, "external", [8, 15], false, false, ["elbow", "shoulder"]),
+
+  // ===== KATALOG EKSPANSI (60 GERAKAN TAMBAHAN) =====
+  ...Object.fromEntries(
+    EXPANDED_EXERCISES.map((ex): [string, ExerciseMeta] => [ex.id, buildExpandedMeta(ex)])
+  ),
 };
+
+function buildExpandedMeta(ex: ExerciseDetail): ExerciseMeta {
+  const id = ex.id.toLowerCase();
+  const isTime = ex.trackingMode === "time";
+  const loadType: LoadType = isTime
+    ? "time"
+    : ex.equipment === "bodyweight"
+    ? "bodyweight"
+    : "external";
+  const skillDemand: Level3 =
+    ex.difficulty === "Lanjutan" ? 3 : ex.difficulty === "Menengah" ? 2 : 1;
+  const unilateral =
+    id.includes("single") ||
+    id.includes("one-arm") ||
+    id.includes("lunge") ||
+    id.includes("split") ||
+    id.includes("step-up") ||
+    id.includes("pistol") ||
+    id.includes("suitcase") ||
+    id.includes("cossack");
+
+  let pattern: MovementPattern = "full-body";
+  let role: ExerciseRole = "accessory";
+  let fatigue: Level3 = ex.equipment === "barbell" ? 2 : 1;
+  let repRange: readonly [number, number] = isTime
+    ? [20, 60]
+    : ex.equipment === "bodyweight"
+    ? [8, 20]
+    : [8, 15];
+  let strengthFriendly = ex.equipment === "barbell" && !isTime;
+  const jointCaution: JointArea[] = [];
+
+  if (id.includes("carry") || id.includes("walk")) {
+    pattern = "carry";
+    role = "finisher";
+    jointCaution.push("wrist");
+  } else if (isTime) {
+    pattern = "core-stability";
+    role = "finisher";
+    jointCaution.push("shoulder");
+  } else if (id.includes("lunge") || id.includes("split") || id.includes("step-up")) {
+    pattern = "lunge";
+    role = "main";
+    fatigue = 2;
+    repRange = [8, 12];
+    jointCaution.push("knee");
+  } else if (id.includes("squat") || id.includes("thruster")) {
+    pattern = "squat";
+    role = "main";
+    fatigue = ex.equipment === "barbell" ? 3 : 2;
+    repRange = ex.equipment === "bodyweight" ? [10, 20] : [6, 12];
+    jointCaution.push("knee");
+  } else if (id.includes("deadlift") || id.includes("rdl") || id.includes("good-morning")) {
+    pattern = "hinge";
+    role = "main";
+    fatigue = ex.equipment === "barbell" ? 3 : 2;
+    repRange = [6, 12];
+    jointCaution.push("lowerBack");
+  } else if (id.includes("bridge") || id.includes("thrust")) {
+    pattern = "bridge";
+    role = "accessory";
+    repRange = [10, 18];
+  } else if (id.includes("calf")) {
+    pattern = "calf";
+    role = "accessory";
+    repRange = [12, 20];
+    jointCaution.push("ankle");
+  } else if (id.includes("curl")) {
+    pattern = "elbow-flexion";
+    role = "accessory";
+    repRange = [8, 15];
+    jointCaution.push("elbow");
+  } else if (id.includes("tricep") || id.includes("kickback") || id.includes("extension")) {
+    pattern = "elbow-extension";
+    role = "accessory";
+    repRange = [8, 15];
+    jointCaution.push("elbow");
+  } else if (id.includes("twist") || id.includes("chop") || id.includes("windmill")) {
+    pattern = "core-rotation";
+    role = "finisher";
+    repRange = [10, 20];
+    jointCaution.push("lowerBack");
+  } else if (id.includes("raise") || id.includes("fly") || id.includes("upright") || id.includes("shrug")) {
+    pattern = "delt-raise";
+    role = "accessory";
+    repRange = [10, 20];
+    jointCaution.push("shoulder");
+  } else if (id.includes("press") && (id.includes("overhead") || id.includes("arnold") || id.includes("shoulder") || id.includes("push-press") || id.includes("military"))) {
+    pattern = "v-push";
+    role = "main";
+    fatigue = 2;
+    repRange = [6, 12];
+    jointCaution.push("shoulder");
+  } else if (id.includes("bench") || id.includes("pushup") || id.includes("push-up") || id.includes("squeeze-press")) {
+    pattern = "h-push";
+    role = "main";
+    fatigue = ex.equipment === "bodyweight" ? 1 : 2;
+    repRange = ex.equipment === "bodyweight" ? [8, 20] : [6, 12];
+    jointCaution.push("shoulder");
+  } else if (id.includes("pull-up") || id.includes("chin-up") || id.includes("pullup")) {
+    pattern = "v-pull";
+    role = "main";
+    fatigue = 2;
+    repRange = [5, 12];
+    jointCaution.push("shoulder");
+  } else if (id.includes("row") || id.includes("pullover")) {
+    pattern = "h-pull";
+    role = "main";
+    fatigue = 2;
+    repRange = [8, 12];
+    jointCaution.push("lowerBack");
+  } else if (id.includes("crunch") || id.includes("sit-up") || id.includes("leg-raise") || id.includes("mountain") || id.includes("v-up") || id.includes("dead-bug")) {
+    pattern = "core-flexion";
+    role = "finisher";
+    repRange = [10, 20];
+  } else {
+    pattern = "full-body";
+    role = "accessory";
+    strengthFriendly = false;
+  }
+
+  return m(pattern, role, fatigue, skillDemand, loadType, repRange, strengthFriendly, unilateral, jointCaution);
+}

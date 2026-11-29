@@ -15,6 +15,7 @@
  */
 
 import type { FormReferenceId } from "./form-references";
+import { EXPANDED_EXERCISES } from "./expanded-exercises";
 
 export type CoachTier = "A" | "B" | "C";
 export type CoachView = "samping" | "depan";
@@ -287,4 +288,33 @@ export const FORM_COACH_MATRIX: readonly FormCoachEntry[] = [
   { exerciseId: "db-overhead-triceps-extension", family: "triceps-ext", tier: "C", primaryView: "samping", mode: "reps",
     checks: [CK.upperArmFixed, CK.pressLockout], notScored: ["Siku melebar ke samping hanya terbaca dari depan.", "Lintasan dumbel tidak dilacak."],
     readingRefs: [], honestNote: "Tidak ada jurnal peer-reviewed terverifikasi untuk kriteria form gerakan ini; semua cek berstatus praktik pelatih." },
+
+  // ===== KATALOG EKSPANSI (60 GERAKAN TAMBAHAN) =====
+  ...EXPANDED_EXERCISES.map((ex): FormCoachEntry => {
+    const family = ex.formCoach?.ruleSetId ?? "squat";
+    const primaryView: CoachView = ex.formCoach?.view === "front" ? "depan" : "samping";
+    const mode: "reps" | "hold" = ex.trackingMode === "time" ? "hold" : "reps";
+    return {
+      exerciseId: ex.id,
+      family,
+      tier: "B",
+      primaryView,
+      mode,
+      checks:
+        mode === "hold"
+          ? [CK.hipSag, CK.hipPike]
+          : family === "squat" || family === "split"
+          ? [CK.squatDepth, CK.trunkLean]
+          : family === "hinge"
+          ? [CK.hingeNotSquat, CK.hipLockout]
+          : family === "curl"
+          ? [CK.elbowFixed, CK.noBodySwing]
+          : family === "raise"
+          ? [CK.raiseHeight, CK.noBodySwing]
+          : [CK.noBodySwing],
+      notScored: [NS_SPINE],
+      readingRefs: POSE_VALIDITY_REFS,
+      honestNote: "Cek postur 2D berbasis prinsip umum keluarga gerakan; ambang sudut bersifat heuristik.",
+    };
+  }),
 ];
