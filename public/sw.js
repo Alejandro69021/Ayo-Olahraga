@@ -1,10 +1,11 @@
 // Service Worker Ayo-Olahraga (Offline PWA)
-const CACHE_NAME = 'ayo-olahraga-v1';
+const CACHE_NAME = 'ayo-olahraga-v2';
 
 const PRECACHE_ASSETS = [
   '/',
   '/tracker',
   '/program',
+  '/demo',
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',

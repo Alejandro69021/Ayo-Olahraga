@@ -1229,6 +1229,9 @@ export default function LandingPage() {
             <Link href="/program" className="hover:text-white transition-colors">
               Jadwal
             </Link>
+            <Link href="/demo" className="hover:text-[#DFFF00] transition-colors">
+              Mode Ruang Publik
+            </Link>
           </div>
         </div>
       </footer>
