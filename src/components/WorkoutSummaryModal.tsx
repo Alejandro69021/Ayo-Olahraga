@@ -705,9 +705,9 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
 
   return (
     <ResponsiveSheet open={Boolean(session)} onOpenChange={(open) => !open && onClose()} title="Ringkasan Latihan Flexcard" maxWidthClass="sm:max-w-md">
-      <div className="w-full max-w-md mx-auto bg-[#111113] border border-white/[0.08] rounded-3xl overflow-hidden text-zinc-100">
+      <div className="w-full max-w-md mx-auto bg-[#111113] border border-white/[0.08] rounded-3xl overflow-hidden text-zinc-100 flex flex-col max-h-[88vh]">
         {/* Top Modal Header */}
-        <div className="px-5 pt-5 pb-3 border-b border-white/[0.08] space-y-3">
+        <div className="px-4 pt-3.5 pb-3 border-b border-white/[0.08] space-y-2.5 shrink-0">
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="font-metric text-xl font-black uppercase tracking-tight text-white">
@@ -780,9 +780,9 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
         </div>
 
         {/* 9:16 Live Preview Canvas */}
-        <div className="px-5 py-4 flex flex-col items-center">
+        <div className="px-4 py-3 flex-1 min-h-0 overflow-y-auto flex flex-col items-center">
           <div
-            className={`relative w-full max-w-[270px] aspect-[9/16] rounded-2xl overflow-hidden border border-white/[0.12] flex flex-col justify-between ${
+            className={`relative w-full max-w-[210px] sm:max-w-[220px] aspect-[9/16] shrink-0 rounded-2xl overflow-hidden border border-white/[0.12] flex flex-col justify-between ${
               storyTheme === "receipt"
                 ? "bg-[#09090B] p-3"
                 : storyTheme === "transparent"
@@ -1050,7 +1050,7 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
         </div>
 
         {/* Bottom Action Buttons */}
-        <div className="px-5 pb-5 pt-2 space-y-2">
+        <div className="px-4 py-3 border-t border-white/[0.08] bg-[#111113] space-y-2 shrink-0">
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
