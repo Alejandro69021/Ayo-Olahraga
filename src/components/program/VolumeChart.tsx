@@ -82,7 +82,7 @@ export const VolumeChart: React.FC = () => {
 
   if (isLoading) {
     return (
-      <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 text-center text-sm text-zinc-400">
+      <section className="bg-[#111113] border border-white/[0.08] rounded-2xl p-6 text-center text-sm text-zinc-400">
         Memuat ringkasan volume otot mingguan...
       </section>
     );
@@ -91,7 +91,7 @@ export const VolumeChart: React.FC = () => {
   return (
     <section
       aria-labelledby="volume-heading"
-      className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-4"
+      className="bg-[#111113] border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-800 pb-3">
         <div className="space-y-1">

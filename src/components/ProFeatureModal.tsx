@@ -4,12 +4,10 @@ import React, { useState } from "react";
 import {
   X,
   Lock,
-  Sparkles,
-  Zap,
   CheckCircle2,
   Layers,
   LineChart,
-  Crown,
+  ShieldCheck,
   Bell
 } from "lucide-react";
 import { CableMachineIcon } from "@/components/icons/EquipmentIcons";
@@ -34,28 +32,26 @@ export const ProFeatureModal: React.FC<ProFeatureModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/90 backdrop-blur-md overflow-y-auto animate-in fade-in duration-200">
-      <div className="relative w-full max-w-lg bg-[#0C0C0E] border-2 border-amber-500/40 rounded-3xl shadow-2xl shadow-black overflow-hidden flex flex-col max-h-[92vh] my-auto animate-in slide-in-from-bottom-6 duration-300">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-5 bg-black/80 overflow-y-auto animate-in fade-in duration-150">
+      <div className="relative w-full sm:max-w-lg bg-[#111113] border-t sm:border border-white/10 rounded-t-3xl sm:rounded-2xl overflow-hidden flex flex-col max-h-[92vh] sm:my-auto animate-in slide-in-from-bottom-6 duration-200">
         {/* Close Button */}
         <button
           onClick={onClose}
           aria-label="Tutup Modal"
-          className="absolute top-4 right-4 z-20 p-2.5 rounded-full bg-[#18181C]/90 text-zinc-400 hover:text-white border border-zinc-700 transition-colors"
+          className="absolute top-4 right-4 z-20 p-2 rounded-full bg-[#18181B] text-zinc-400 hover:text-white border border-white/10 transition-colors"
         >
           <X className="w-5 h-5" />
         </button>
 
-        {/* Modal Header: shrink-0 to prevent flex compression & text clipping */}
-        <div className="shrink-0 pt-7 pb-6 px-5 sm:px-6 bg-gradient-to-b from-[#1E190F] via-[#12100A] to-[#0C0C0E] border-b border-amber-500/20 text-center relative overflow-hidden">
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-48 h-48 bg-amber-400/10 blur-3xl rounded-full pointer-events-none" />
-
-          {/* Pro Crown Badge */}
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-400 text-[11px] font-metric font-extrabold uppercase tracking-wider mb-3">
-            <Crown className="w-3.5 h-3.5 fill-current" />
-            <span>AYO-OLAHRAGA PRO SUITE</span>
+        {/* Modal Header */}
+        <div className="shrink-0 pt-7 pb-6 px-5 sm:px-6 bg-[#111113] border-b border-white/[0.08] text-center relative overflow-hidden">
+          {/* Pro ShieldCheck Badge */}
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/35 text-amber-400 text-[11px] font-metric font-extrabold uppercase tracking-wider mb-3">
+            <ShieldCheck className="w-3.5 h-3.5 fill-current" />
+            <span>PAKAT PRO SUITE</span>
           </div>
 
-          <div className="w-14 h-14 rounded-2xl bg-amber-400 text-black flex items-center justify-center mx-auto mb-3 shadow-lg shadow-amber-400/20 border border-amber-300">
+          <div className="w-14 h-14 rounded-2xl bg-amber-400 text-black flex items-center justify-center mx-auto mb-3">
             <CableMachineIcon className="w-8 h-8 stroke-[2.2]" />
           </div>
 
@@ -106,7 +102,7 @@ export const ProFeatureModal: React.FC<ProFeatureModalProps> = ({
           </div>
 
           {/* Interactive VIP Waiting List */}
-          <div className="mt-4 p-4 rounded-2xl bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/30">
+          <div className="mt-4 p-4 rounded-2xl bg-[#16161A] border border-amber-500/30">
             {!joined ? (
               <form onSubmit={handleJoin} className="space-y-2.5">
                 <div className="flex items-center gap-2">

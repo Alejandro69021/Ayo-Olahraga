@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { Toaster } from "sonner";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -25,20 +26,21 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Ayo-Olahraga | Industrial Fitness Engine",
+  title: "PAKAT | Industrial Fitness Engine",
   description: "Next-gen offline-first fitness tracker, biomechanical heatmap, and smart progressive overload",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
+      { url: "/icons/icon.svg", type: "image/svg+xml" },
       { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
       { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
-    apple: "/icons/icon-192.png",
+    apple: "/icons/apple-touch-icon.png",
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#080808",
+  themeColor: "#09090B",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -115,9 +117,20 @@ export default function RootLayout({
       </head>
       <body
         suppressHydrationWarning
-        className="min-h-screen bg-[#080808] text-gray-100 flex flex-col antialiased selection:bg-[#DFFF00] selection:text-black"
+        className="min-h-screen bg-[#09090B] text-zinc-100 flex flex-col antialiased selection:bg-[#DFFF00] selection:text-black"
       >
         {children}
+        <Toaster
+          position="top-center"
+          theme="dark"
+          toastOptions={{
+            style: {
+              background: "#111113",
+              border: "1px solid rgba(255, 255, 255, 0.1)",
+              color: "#F4F4F5",
+            },
+          }}
+        />
         <script
           dangerouslySetInnerHTML={{
             __html: serviceWorkerScript,

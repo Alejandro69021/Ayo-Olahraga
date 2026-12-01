@@ -10,12 +10,12 @@ export const LeaderboardModal: React.FC<{ isOpen: boolean; onClose: () => void }
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="relative w-full max-w-lg bg-[#0c0e14] border border-gray-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 animate-in fade-in duration-150">
+      <div className="relative w-full sm:max-w-lg bg-[#111113] border-t sm:border border-white/[0.08] rounded-t-3xl sm:rounded-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="p-5 border-b border-gray-800 bg-gray-900/50 flex items-center justify-between">
+        <div className="p-5 border-b border-white/[0.08] bg-[#111113] flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-black font-black shadow-lg shadow-orange-500/20">
+            <div className="w-10 h-10 rounded-xl bg-[#DFFF00] flex items-center justify-center text-black font-black">
               <Trophy className="w-5 h-5 stroke-[2.5]" />
             </div>
             <div>

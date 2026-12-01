@@ -7,8 +7,7 @@ import {
   Play,
   CheckCircle2,
   Layers,
-  Sparkles,
-  Zap,
+  Activity,
   Shuffle,
   Trash2,
   GripVertical,
@@ -20,7 +19,6 @@ import {
   Trophy,
   Scale,
   Utensils,
-  Flame,
   Plus,
   Minus,
   ArrowRight,
@@ -630,9 +628,16 @@ export default function HomePage() {
       });
     }
 
+    const hasProgramMeta =
+      programSessionContext.fromProgram &&
+      typeof programSessionContext.weekIndex === "number" &&
+      Boolean(programSessionContext.sessionLabel);
+
     const payload: WorkoutSessionPayload = {
       id: "session-" + Date.now(),
-      title: "Sesi Latihan " + new Date().toLocaleDateString("id-ID", { weekday: "long" }),
+      title: hasProgramMeta
+        ? `Minggu ${programSessionContext.weekIndex} • ${programSessionContext.sessionLabel}`
+        : "Sesi Latihan " + new Date().toLocaleDateString("id-ID", { weekday: "long" }),
       startedAt: workoutStartTime || Date.now() - 3600000,
       endedAt: Date.now(),
       durationSeconds: duration,
@@ -640,6 +645,14 @@ export default function HomePage() {
       totalReps: totalRepsCount,
       prsBroken,
       exercises: sessionExercises,
+      ...(hasProgramMeta
+        ? {
+            programContext: {
+              weekIndex: programSessionContext.weekIndex!,
+              sessionLabel: programSessionContext.sessionLabel!,
+            },
+          }
+        : {}),
       synced: false,
     };
 
@@ -671,18 +684,6 @@ export default function HomePage() {
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Kembali ke Beranda</span>
           </Link>
-
-          {/* Connectivity Badge */}
-          <div
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors ${
-              isOnline
-                ? "bg-lime-400/10 border-lime-400/30 text-lime-400"
-                : "bg-amber-500/10 border-amber-500/30 text-amber-400"
-            }`}
-          >
-            {isOnline ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
-            <span className="font-metric font-bold uppercase">{isOnline ? "ONLINE" : "OFFLINE PWA"}</span>
-          </div>
         </div>
 
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -694,13 +695,13 @@ export default function HomePage() {
             className="flex items-center gap-3 cursor-pointer group select-none"
             title="Reset ke langkah 1 (Pilih Alat)"
           >
-            <div className="w-11 h-11 rounded-2xl bg-lime-400 flex items-center justify-center text-black border border-lime-300 group-hover:scale-105 transition-transform">
+            <div className="w-11 h-11 rounded-2xl bg-[#DFFF00] flex items-center justify-center text-black group-hover:scale-105 transition-transform">
               <BrandLogo className="w-6 h-6 stroke-[2.8]" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="font-metric text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-white group-hover:text-lime-400 transition-colors">
-                  AYO-OLAHRAGA
+                <h1 className="font-metric text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-white group-hover:text-[#DFFF00] transition-colors">
+                  PAKAT
                 </h1>
                 <button
                   type="button"
@@ -708,49 +709,39 @@ export default function HomePage() {
                     e.stopPropagation();
                     setIsProModalOpen(true);
                   }}
-                  className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-400 hover:bg-amber-300 text-black font-metric flex items-center gap-1 transition-all shadow-sm"
-                  title="Buka Pratinjau Ayo-Olahraga Pro Suite"
+                  className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-400 hover:bg-amber-300 text-black font-metric flex items-center gap-1 transition-colors"
+                  title="Buka Pratinjau PAKAT Pro Suite"
                 >
                   <span>PRO SUITE</span>
                   <Lock className="w-2.5 h-2.5 stroke-[3]" />
                 </button>
               </div>
-              <p className="text-xs text-gray-400 mt-0.5 font-sans">
-                Industrial gym tracker, muscle pump heatmap, dan progressive overload.
+              <p className="text-xs text-zinc-400 mt-0.5 font-sans">
+                Pelacak beban, peta otot interaktif, dan progressive overload.
               </p>
             </div>
           </div>
 
           {/* Global Action Bar */}
           <div className="flex flex-wrap items-center gap-2 self-stretch sm:self-auto justify-start sm:justify-end">
-            {activePlan && (
-              <Link
-                href="/program"
-                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/40 text-emerald-300 text-xs font-metric font-bold uppercase transition-colors"
-                title="Lihat jadwal program aktif"
-              >
-                <Calendar className="w-3.5 h-3.5 text-emerald-400" />
-                <span>JADWAL</span>
-              </Link>
-            )}
             <Link
-              href="/program/new"
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-lime-400/15 hover:bg-lime-400/25 border border-lime-400/40 text-lime-300 text-xs font-metric font-bold uppercase transition-colors"
-              title="Susun program latihan baru (7 langkah)"
+              href={activePlan ? "/program" : "/program/new"}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#18181B] hover:bg-zinc-800 border border-white/10 hover:border-[#DFFF00]/40 text-zinc-100 text-xs font-metric font-bold uppercase tracking-wide transition-colors"
+              title={activePlan ? "Lihat jadwal program aktif" : "Susun jadwal latihan 5 minggu"}
             >
-              <Sparkles className="w-3.5 h-3.5 text-lime-400" />
-              <span>BUAT PROGRAM</span>
+              <Calendar className="w-3.5 h-3.5 text-[#DFFF00]" />
+              <span>{activePlan ? "JADWAL" : "BUAT JADWAL"}</span>
             </Link>
 
             <button
               onClick={() => setActiveTab(activeTab === "builder" ? "tools" : "builder")}
-              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-metric font-bold uppercase transition-all ${
+              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-metric font-bold uppercase tracking-wide transition-colors ${
                 activeTab === "tools"
-                  ? "bg-lime-400 text-black border-lime-400 font-bold"
-                  : "bg-[#141414] hover:bg-[#1E1E1E] border-[#262626] text-gray-200"
+                  ? "bg-[#DFFF00] text-black border-[#DFFF00]"
+                  : "bg-[#18181B] hover:bg-zinc-800 border-white/10 hover:border-[#DFFF00]/40 text-zinc-100"
               }`}
             >
-              <Utensils className="w-4 h-4 text-lime-400" />
+              <Utensils className={`w-3.5 h-3.5 ${activeTab === "tools" ? "text-black" : "text-[#DFFF00]"}`} />
               <span>{activeTab === "tools" ? "KEMBALI LATIHAN" : "ALAT & DATA"}</span>
             </button>
           </div>
@@ -759,14 +750,14 @@ export default function HomePage() {
 
       {/* AUTOMATED REST TIMER FLOATING BAR */}
       {restTimer.active && (
-        <div className="sticky top-4 z-40 w-full max-w-md mx-auto p-3.5 rounded-2xl bg-[#0E1015]/95 border border-zinc-700 shadow-xl backdrop-blur-md flex items-center justify-between animate-in slide-in-from-top-3 duration-200">
+        <div className="sticky top-4 z-40 w-full max-w-md mx-auto p-3.5 rounded-2xl bg-[#111113] border border-white/15 flex items-center justify-between animate-in slide-in-from-top-3 duration-200">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-lime-400 text-black flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-[#DFFF00] text-black flex items-center justify-center">
               <Clock className="w-5 h-5 stroke-[2.5]" />
             </div>
             <div>
-              <span className="text-[10px] font-black uppercase tracking-wider text-lime-400 block leading-tight font-metric">
-                REST TIMER (ISTIRAHAT OTOT)
+              <span className="text-[10px] font-black uppercase tracking-wider text-[#DFFF00] block leading-tight font-metric">
+                REST TIMER
               </span>
               <span className="font-metric text-2xl font-black text-white tabular-nums tracking-tight">
                 {Math.floor(restTimer.seconds / 60)}:
@@ -778,13 +769,13 @@ export default function HomePage() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setRestTimer((p) => ({ ...p, seconds: p.seconds + 30 }))}
-              className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-metric font-bold border border-zinc-700"
+              className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-metric font-bold border border-white/10"
             >
               +30S
             </button>
             <button
               onClick={() => setRestTimer({ active: false, seconds: 0, initial: 90 })}
-              className="px-3.5 py-1.5 rounded-lg bg-lime-400 hover:bg-lime-300 text-black text-xs font-metric font-extrabold uppercase transition-colors"
+              className="px-3.5 py-1.5 rounded-lg bg-[#DFFF00] hover:bg-[#EAFF4D] text-black text-xs font-metric font-extrabold uppercase transition-colors"
             >
               LEWATI
             </button>
@@ -806,25 +797,25 @@ export default function HomePage() {
               className="flex flex-col items-center cursor-pointer group shrink-0"
             >
               <div
-                className={`w-9 h-9 rounded-full flex items-center justify-center font-metric font-bold text-xs transition-all ${
+                className={`w-9 h-9 rounded-full flex items-center justify-center font-metric font-bold text-xs transition-colors ${
                   currentStep > 1
-                    ? "bg-[#DFFF00] text-black shadow-md shadow-[#DFFF00]/30"
+                    ? "bg-[#DFFF00] text-black"
                     : currentStep === 1
-                    ? "bg-[#DFFF00] text-black ring-4 ring-[#DFFF00]/20 shadow-lg shadow-[#DFFF00]/40"
-                    : "bg-[#181818] text-gray-400 border border-[#2A2A2A]"
+                    ? "bg-[#DFFF00] text-black ring-2 ring-white/25"
+                    : "bg-[#18181B] text-zinc-400 border border-white/10"
                 }`}
               >
                 {currentStep > 1 ? <Check className="w-4 h-4 stroke-[3.5]" /> : "1"}
               </div>
               <span className="text-xs font-bold text-white mt-1.5 font-metric tracking-wide">ALAT</span>
-              <span className="text-[10px] text-gray-400 hidden xs:inline">Pilih Alat</span>
+              <span className="text-[10px] text-zinc-400 hidden xs:inline">Pilih Alat</span>
             </div>
 
             {/* Connecting Line 1 -> 2 */}
             <div className="flex-1 flex items-center px-1.5 sm:px-3 pt-[17px]">
               <div
                 className={`w-full h-0.5 transition-colors duration-300 ${
-                  currentStep > 1 ? "bg-[#DFFF00]" : "bg-[#242424]"
+                  currentStep > 1 ? "bg-[#DFFF00]" : "bg-zinc-800"
                 }`}
               />
             </div>
@@ -835,25 +826,25 @@ export default function HomePage() {
               className="flex flex-col items-center cursor-pointer group shrink-0"
             >
               <div
-                className={`w-9 h-9 rounded-full flex items-center justify-center font-metric font-bold text-xs transition-all ${
+                className={`w-9 h-9 rounded-full flex items-center justify-center font-metric font-bold text-xs transition-colors ${
                   currentStep > 2
-                    ? "bg-[#DFFF00] text-black shadow-md shadow-[#DFFF00]/30"
+                    ? "bg-[#DFFF00] text-black"
                     : currentStep === 2
-                    ? "bg-[#DFFF00] text-black ring-4 ring-[#DFFF00]/20 shadow-lg shadow-[#DFFF00]/40"
-                    : "bg-[#181818] text-gray-400 border border-[#2A2A2A]"
+                    ? "bg-[#DFFF00] text-black ring-2 ring-white/25"
+                    : "bg-[#18181B] text-zinc-400 border border-white/10"
                 }`}
               >
                 {currentStep > 2 ? <Check className="w-4 h-4 stroke-[3.5]" /> : "2"}
               </div>
               <span className="text-xs font-bold text-white mt-1.5 font-metric tracking-wide">OTOT</span>
-              <span className="text-[10px] text-gray-400 hidden xs:inline">Heatmap</span>
+              <span className="text-[10px] text-zinc-400 hidden xs:inline">Heatmap</span>
             </div>
 
             {/* Connecting Line 2 -> 3 */}
             <div className="flex-1 flex items-center px-1.5 sm:px-3 pt-[17px]">
               <div
                 className={`w-full h-0.5 transition-colors duration-300 ${
-                  currentStep > 2 ? "bg-[#DFFF00]" : "bg-[#242424]"
+                  currentStep > 2 ? "bg-[#DFFF00]" : "bg-zinc-800"
                 }`}
               />
             </div>
@@ -864,25 +855,25 @@ export default function HomePage() {
               className="flex flex-col items-center cursor-pointer group shrink-0"
             >
               <div
-                className={`w-9 h-9 rounded-full flex items-center justify-center font-metric font-bold text-xs transition-all ${
+                className={`w-9 h-9 rounded-full flex items-center justify-center font-metric font-bold text-xs transition-colors ${
                   currentStep > 3
-                    ? "bg-[#DFFF00] text-black shadow-md shadow-[#DFFF00]/30"
+                    ? "bg-[#DFFF00] text-black"
                     : currentStep === 3
-                    ? "bg-[#DFFF00] text-black ring-4 ring-[#DFFF00]/20 shadow-lg shadow-[#DFFF00]/40"
-                    : "bg-[#181818] text-gray-400 border border-[#2A2A2A]"
+                    ? "bg-[#DFFF00] text-black ring-2 ring-white/25"
+                    : "bg-[#18181B] text-zinc-400 border border-white/10"
                 }`}
               >
                 {currentStep > 3 ? <Check className="w-4 h-4 stroke-[3.5]" /> : "3"}
               </div>
               <span className="text-xs font-bold text-white mt-1.5 font-metric tracking-wide">GERAKAN</span>
-              <span className="text-[10px] text-gray-400 hidden xs:inline">Rutinitas</span>
+              <span className="text-[10px] text-zinc-400 hidden xs:inline">Rutinitas</span>
             </div>
 
             {/* Connecting Line 3 -> 4 */}
             <div className="flex-1 flex items-center px-1.5 sm:px-3 pt-[17px]">
               <div
                 className={`w-full h-0.5 transition-colors duration-300 ${
-                  currentStep >= 4 ? "bg-[#DFFF00]" : "bg-[#242424]"
+                  currentStep >= 4 ? "bg-[#DFFF00]" : "bg-zinc-800"
                 }`}
               />
             </div>
@@ -899,16 +890,16 @@ export default function HomePage() {
               }`}
             >
               <div
-                className={`w-9 h-9 rounded-full flex items-center justify-center font-metric font-bold text-xs transition-all ${
+                className={`w-9 h-9 rounded-full flex items-center justify-center font-metric font-bold text-xs transition-colors ${
                   currentStep === 4
-                    ? "bg-[#DFFF00] text-black ring-4 ring-[#DFFF00]/20 shadow-lg shadow-[#DFFF00]/40 animate-volt-pulse"
-                    : "bg-[#181818] text-gray-400 border border-[#2A2A2A]"
+                    ? "bg-[#DFFF00] text-black ring-2 ring-white/25"
+                    : "bg-[#18181B] text-zinc-400 border border-white/10"
                 }`}
               >
-                <Zap className="w-4 h-4 fill-current" />
+                <Activity className="w-4 h-4 fill-current" />
               </div>
               <span className="text-xs font-bold text-white mt-1.5 font-metric tracking-wide">TRACKER</span>
-              <span className="text-[10px] text-gray-400 hidden xs:inline">Live Sesi</span>
+              <span className="text-[10px] text-zinc-400 hidden xs:inline">Live Sesi</span>
             </div>
           </div>
 
@@ -923,52 +914,8 @@ export default function HomePage() {
                   PILIH PERALATAN LATIHAN
                 </h2>
                 <p className="text-xs text-gray-400 mt-1 font-sans">
-                  Saring katalog {EXERCISES_DATABASE.length} gerakan terkurasi. Gunakan tombol cepat di bawah agar tidak tercampur dengan alat lain:
+                  Pilih peralatan yang tersedia untuk menyaring katalog {EXERCISES_DATABASE.length} gerakan terkurasi:
                 </p>
-              </div>
-
-              {/* Quick 1-Tap Exclusive Equipment Filter Bar */}
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSelectedEquipments(["barbell", "dumbbell", "bodyweight", "kettlebell", "plate"])
-                  }
-                  className={`px-3.5 py-2 rounded-xl text-xs font-metric font-bold uppercase tracking-wide border transition-colors ${
-                    selectedEquipments.length === 5
-                      ? "bg-[#DFFF00] text-black border-[#DFFF00]"
-                      : "bg-[#141414] text-zinc-300 border-zinc-800 hover:border-zinc-700"
-                  }`}
-                >
-                  Semua Alat ({EXERCISES_DATABASE.length})
-                </button>
-                {(
-                  [
-                    { id: "bodyweight", label: "Hanya Bodyweight" },
-                    { id: "dumbbell", label: "Hanya Dumbbell" },
-                    { id: "barbell", label: "Hanya Barbell" },
-                    { id: "kettlebell", label: "Hanya Kettlebell" },
-                    { id: "plate", label: "Hanya Weight Plate" },
-                  ] as const
-                ).map((preset) => {
-                  const isExact =
-                    selectedEquipments.length === 1 && selectedEquipments[0] === preset.id;
-                  const count = EXERCISES_DATABASE.filter((e) => e.equipment === preset.id).length;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => setSelectedEquipments([preset.id])}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-metric font-bold uppercase tracking-wide border transition-colors ${
-                        isExact
-                          ? "bg-[#DFFF00] text-black border-[#DFFF00]"
-                          : "bg-[#141414] text-zinc-300 border-zinc-800 hover:border-lime-400/50 hover:text-white"
-                      }`}
-                    >
-                      {preset.label} ({count})
-                    </button>
-                  );
-                })}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
@@ -1089,10 +1036,10 @@ export default function HomePage() {
 
                     {/* Title & Muscle Badge */}
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span
                           onClick={() => setTutorialExercise(exercise)}
-                          className="text-xs sm:text-sm font-bold text-white hover:text-[#DFFF00] cursor-pointer truncate block"
+                          className="text-xs sm:text-sm font-bold text-white hover:text-[#DFFF00] cursor-pointer leading-snug"
                         >
                           {exercise.name}
                         </span>
@@ -1100,15 +1047,15 @@ export default function HomePage() {
                           {exercise.primaryMuscleName.split("(")[0].trim()}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2 mt-1 text-[11px] text-gray-400 font-sans">
-                        <span className="text-[#DFFF00] font-bold font-metric tracking-wide">{exercise.equipmentLabel}</span>
-                        <span>•</span>
-                        <span>{exercise.primaryMuscleName}</span>
+                      <div className="flex items-center gap-1.5 sm:gap-2 mt-1 text-[11px] text-gray-400 font-sans min-w-0">
+                        <span className="text-[#DFFF00] font-bold font-metric tracking-wide shrink-0">{exercise.equipmentLabel}</span>
+                        <span className="shrink-0">•</span>
+                        <span className="truncate">{exercise.primaryMuscleName}</span>
                       </div>
                     </div>
 
                     {/* Actions: Swap Gerakan Sejenis & Delete */}
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
                       <button
                         onClick={() => handleSwapExercise(idx)}
                         className="p-2 rounded-xl text-gray-400 hover:text-[#DFFF00] hover:bg-[#DFFF00]/10 border border-transparent hover:border-[#DFFF00]/20 transition-all"
@@ -1128,16 +1075,16 @@ export default function HomePage() {
                 ))}
               </div>
 
-              <div className="flex items-center justify-between pt-4 border-t border-[#222222]">
+              <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-4 border-t border-[#222222]">
                 <button
                   onClick={() => setCurrentStep(2)}
-                  className="px-6 py-3 rounded-full bg-[#141414] hover:bg-[#1E1E1E] border border-[#282828] text-gray-300 font-metric font-bold text-xs uppercase tracking-wider transition-colors"
+                  className="px-6 py-3 rounded-full bg-[#141414] hover:bg-[#1E1E1E] border border-[#282828] text-gray-300 font-metric font-bold text-xs uppercase tracking-wider transition-colors text-center"
                 >
                   KEMBALI
                 </button>
                 <button
                   onClick={startWorkoutSession}
-                  className="px-8 py-3.5 rounded-full bg-lime-400 hover:bg-lime-300 text-black font-metric font-bold text-sm uppercase tracking-wider flex items-center gap-2 transition-all active:scale-98"
+                  className="px-6 sm:px-8 py-3.5 rounded-full bg-lime-400 hover:bg-lime-300 text-black font-metric font-bold text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all active:scale-98"
                 >
                   MULAI LATIHAN SEKARANG <ArrowRight className="w-4 h-4 stroke-[2.5]" />
                 </button>
@@ -1238,7 +1185,7 @@ export default function HomePage() {
                     type="button"
                     onClick={() => setCurrentExerciseIndex((prev) => Math.max(0, prev - 1))}
                     aria-label="Latihan Sebelumnya"
-                    className="absolute left-1 sm:left-2 top-1/2 -translate-y-1/2 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-zinc-900/90 hover:bg-zinc-800 active:scale-95 text-white border border-zinc-700 shadow-2xl flex items-center justify-center transition-all backdrop-blur-md"
+                    className="absolute left-1 sm:left-2 top-1/2 -translate-y-1/2 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#18181B] hover:bg-zinc-800 active:scale-95 text-white border border-white/15 flex items-center justify-center transition-colors"
                   >
                     <ChevronLeft className="w-5 h-5 stroke-[2.5]" />
                   </button>
@@ -1249,17 +1196,17 @@ export default function HomePage() {
                     type="button"
                     onClick={() => setCurrentExerciseIndex((prev) => Math.min(selectedWorkoutList.length - 1, prev + 1))}
                     aria-label="Latihan Berikutnya"
-                    className="absolute right-1 sm:right-2 top-1/2 -translate-y-1/2 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-zinc-900/90 hover:bg-zinc-800 active:scale-95 text-white border border-zinc-700 shadow-2xl flex items-center justify-center transition-all backdrop-blur-md"
+                    className="absolute right-1 sm:right-2 top-1/2 -translate-y-1/2 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#18181B] hover:bg-zinc-800 active:scale-95 text-white border border-white/15 flex items-center justify-center transition-colors"
                   >
                     <ChevronRight className="w-5 h-5 stroke-[2.5]" />
                   </button>
                 )}
 
-                {/* Sliding Cards Track with Math-Exact Symmetric Peeking */}
+                {/* Sliding Cards Track with Math-Exact Symmetric Peeking (90% mobile, 78% desktop) */}
                 <div
-                  className="flex transition-transform duration-500 ease-out will-change-transform items-start"
+                  className="flex transition-transform duration-500 ease-out will-change-transform items-start [--card-w:90%] sm:[--card-w:78%] [--card-offset:5%] sm:[--card-offset:11%] [--card-gap:10px] sm:[--card-gap:14px]"
                   style={{
-                    transform: `translateX(calc(11% - ${currentExerciseIndex} * (78% + 14px)))`,
+                    transform: `translateX(calc(var(--card-offset) - ${currentExerciseIndex} * (var(--card-w) + var(--card-gap))))`,
                   }}
                 >
                   {selectedWorkoutList.map((exercise, exIdx) => {
@@ -1274,7 +1221,7 @@ export default function HomePage() {
                         onClick={() => {
                           if (!isActive) setCurrentExerciseIndex(exIdx);
                         }}
-                        style={{ width: "78%", marginRight: "14px" }}
+                        style={{ width: "var(--card-w)", marginRight: "var(--card-gap)" }}
                         className={`shrink-0 transition-all duration-500 ease-out rounded-3xl select-none ${
                           isActive
                             ? "scale-100 opacity-100 z-20 pointer-events-auto"
@@ -1282,16 +1229,16 @@ export default function HomePage() {
                         }`}
                       >
                         <div
-                          className={`rounded-3xl p-4 sm:p-5 space-y-4 transition-all duration-500 ${
+                          className={`rounded-3xl p-3.5 sm:p-5 space-y-4 transition-colors duration-300 ${
                             isActive
-                              ? "bg-[#0E1015] border-2 border-lime-400/40 shadow-[0_10px_35px_rgba(0,0,0,0.8)]"
-                              : "bg-[#0A0B0E] border border-zinc-800 shadow-lg"
+                              ? "bg-[#111113] border border-[#DFFF00]/35"
+                              : "bg-[#0D0D10] border border-white/[0.08]"
                           }`}
                         >
                           {/* Exercise Header */}
-                          <div className="flex items-center gap-3">
+                          <div className="flex items-center gap-2.5 sm:gap-3">
                             <div
-                              className={`w-9 h-9 rounded-xl font-metric font-extrabold text-sm flex items-center justify-center shrink-0 border transition-all ${
+                              className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl font-metric font-extrabold text-xs sm:text-sm flex items-center justify-center shrink-0 border transition-all ${
                                 allDone
                                   ? "bg-lime-400 border-lime-400 text-black font-bold"
                                   : "bg-zinc-800 border-zinc-700 text-zinc-200"
@@ -1307,7 +1254,7 @@ export default function HomePage() {
                                   setTutorialExercise(exercise);
                                 }
                               }}
-                              className="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 bg-black border border-zinc-800 cursor-pointer group/thumb"
+                              className="relative w-11 h-11 sm:w-12 sm:h-12 rounded-xl overflow-hidden shrink-0 bg-black border border-zinc-800 cursor-pointer group/thumb"
                             >
                               {exercise.fullVideoImageUrl ? (
                                 <>
@@ -1336,7 +1283,7 @@ export default function HomePage() {
                                   {formatTrackerTargetLine(exercise.id, programTargets[exercise.id])}
                                 </p>
                               )}
-                              <div className="flex items-center gap-2 mt-0.5">
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1">
                                 <button
                                   type="button"
                                   onClick={(e) => {
@@ -1526,10 +1473,10 @@ export default function HomePage() {
                                         e.stopPropagation();
                                         toggleSetComplete(exercise.id, s.id);
                                       }}
-                                      className="w-full py-3 px-4 rounded-xl font-metric font-extrabold text-sm uppercase tracking-wider flex items-center justify-center gap-2 bg-lime-400 hover:bg-lime-300 text-black border border-lime-500 transition-all"
+                                      className="w-full py-3 px-4 rounded-xl font-metric font-extrabold text-sm uppercase tracking-wider flex items-center justify-center gap-2 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 transition-colors"
                                     >
-                                      <Check className="w-4 h-4 stroke-[3.5] text-black" />
-                                      <span>SET #{s.setNumber} SELESAI (KLIK UNTUK UBAH)</span>
+                                      <Check className="w-4 h-4 stroke-[3] text-emerald-400" />
+                                      <span>SET #{s.setNumber} SELESAI</span>
                                     </button>
                                   ) : isRunning ? (
                                     <button

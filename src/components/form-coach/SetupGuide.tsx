@@ -47,7 +47,7 @@ export default function SetupGuide({
   ];
 
   return (
-    <div className="absolute inset-0 z-30 bg-[#080808]/95 backdrop-blur-md p-3 sm:p-6 flex flex-col justify-between overflow-y-auto">
+    <div className="absolute inset-0 z-30 bg-[#09090B]/95 p-3 sm:p-6 flex flex-col justify-between overflow-y-auto">
       {/* Header Panduan */}
       <div className="text-center max-w-md mx-auto pt-1">
         <span className="text-[10px] font-metric font-extrabold uppercase tracking-widest text-[#DFFF00] px-2 py-0.5 rounded-full bg-[#DFFF00]/10 border border-[#DFFF00]/30 inline-block mb-1.5">
@@ -97,7 +97,7 @@ export default function SetupGuide({
         <button
           type="button"
           onClick={onStart}
-          className="w-full py-3 sm:py-3.5 rounded-xl bg-[#DFFF00] hover:bg-[#cbe600] text-black font-metric font-black text-sm sm:text-base uppercase tracking-wider flex items-center justify-center gap-2 shadow-xl shadow-[#DFFF00]/20 transition-all active:scale-98"
+          className="w-full py-3 sm:py-3.5 rounded-xl bg-[#DFFF00] hover:bg-[#EAFF4D] text-black font-metric font-black text-sm sm:text-base uppercase tracking-wider flex items-center justify-center gap-2 transition-colors active:scale-98"
         >
           <span>MULAI FORM COACH</span>
           <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.5]" />

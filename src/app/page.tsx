@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  Calendar,
   Camera,
   Check,
   CheckCircle2,
@@ -15,7 +14,7 @@ import {
   Minus,
   Play,
   Plus,
-  Sparkles,
+  Activity,
   Timer,
   WifiOff,
   X,
@@ -120,7 +119,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Bisa dipakai kalau di gym tidak ada sinyal?",
-    a: "Bisa. Ayo-Olahraga dibuat sebagai PWA offline-first. Setelah dibuka sekali atau dipasang ke layar utama, tracker, jadwal, dan riwayat tetap jalan tanpa internet.",
+    a: "Bisa. PAKAT dibuat sebagai PWA offline-first. Setelah dibuka sekali atau dipasang ke layar utama, tracker, jadwal, dan riwayat tetap jalan tanpa internet.",
   },
   {
     q: "Bagaimana cara pindah HP tanpa login akun?",
@@ -184,17 +183,14 @@ export default function LandingPage() {
     }
 
     let mounted = true;
-    getActivePlan()
-      .then((plan) => {
-        if (mounted && plan) setActivePlan(plan);
-      })
-      .catch(() => {});
-
-    getAllSessionsOffline()
-      .then((sessions) => {
-        if (mounted) setSavedSessionCount(sessions.length);
-      })
-      .catch(() => {});
+    Promise.all([
+      getActivePlan().catch(() => null),
+      getAllSessionsOffline().catch(() => []),
+    ]).then(([plan, sessions]) => {
+      if (!mounted) return;
+      setSavedSessionCount(sessions.length);
+      if (plan) setActivePlan(plan);
+    });
 
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
@@ -290,7 +286,7 @@ export default function LandingPage() {
               <BrandLogo className="w-5 h-5 stroke-[2.8]" />
             </div>
             <span className="font-metric text-xl font-black tracking-tight uppercase text-white group-hover:text-[#DFFF00] transition-colors">
-              AYO-OLAHRAGA
+              PAKAT
             </span>
           </Link>
 
@@ -316,15 +312,6 @@ export default function LandingPage() {
                 <Download className="w-3.5 h-3.5 text-[#DFFF00]" />
                 <span>Pasang PWA</span>
               </button>
-            )}
-            {activePlan && (
-              <Link
-                href="/program"
-                className="hidden sm:inline-flex items-center gap-1.5 px-3.5 h-10 rounded-full border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-xs font-semibold text-emerald-300 transition-colors"
-              >
-                <Calendar className="w-3.5 h-3.5" />
-                <span>Jadwal Aktif</span>
-              </Link>
             )}
             <Link
               href="/tracker"
@@ -368,7 +355,7 @@ export default function LandingPage() {
                 onClick={() => setIsMobileMenuOpen(false)}
                 className="flex items-center justify-center gap-1.5 h-11 rounded-xl border border-zinc-800 bg-zinc-900 text-xs font-metric font-bold uppercase text-white"
               >
-                <Sparkles className="w-3.5 h-3.5 text-[#DFFF00]" />
+                <Activity className="w-3.5 h-3.5 text-[#DFFF00]" />
                 <span>Buat Program</span>
               </Link>
               <Link
@@ -436,7 +423,7 @@ export default function LandingPage() {
                   href="/program/new"
                   className="inline-flex items-center justify-center gap-2 px-5 h-12 rounded-2xl border border-zinc-800 bg-[#111214] hover:border-zinc-700 text-white font-metric font-bold uppercase text-sm tracking-wide transition-colors"
                 >
-                  <Sparkles className="w-4 h-4 text-[#DFFF00]" />
+                  <Activity className="w-4 h-4 text-[#DFFF00]" />
                   <span>Susun Program 30 Hari</span>
                 </Link>
               </div>
@@ -469,7 +456,7 @@ export default function LandingPage() {
 
             {/* Hero Right: Realistic Interactive Phone Mockup */}
             <div className="lg:col-span-6 flex justify-center lg:justify-end">
-              <div className="w-full max-w-[360px] rounded-[40px] border-[6px] border-zinc-800 bg-[#0B0C0F] p-4 shadow-[0_28px_80px_rgba(0,0,0,0.75)]">
+              <div className="w-full max-w-[360px] rounded-[36px] border border-white/10 bg-[#111113] p-4">
                 {/* Phone Notch & Status */}
                 <div className="flex items-center justify-between px-2 pb-3 text-[10px] font-mono text-zinc-500">
                   <span>{formatClock(heroElapsedSec)}</span>
@@ -647,7 +634,7 @@ export default function LandingPage() {
                 </h2>
               </div>
               <p className="lg:col-span-5 text-sm sm:text-base text-zinc-400 leading-relaxed">
-                Coba langsung komponen asli Ayo-Olahraga di bawah ini—dari peta anatomi otot sampai daftar
+                Coba langsung komponen asli PAKAT di bawah ini—dari peta anatomi otot sampai daftar
                 gerakan dan simulator jadwal 30 hari.
               </p>
             </div>
@@ -1212,7 +1199,7 @@ export default function LandingPage() {
               <div className="w-7 h-7 rounded-lg bg-[#DFFF00] text-black flex items-center justify-center">
                 <BrandLogo className="w-4 h-4 stroke-[2.8]" />
               </div>
-              <span className="font-metric text-base font-black uppercase text-white">AYO-OLAHRAGA</span>
+              <span className="font-metric text-base font-black uppercase text-white">PAKAT</span>
             </div>
             <p className="text-xs text-zinc-500">
               Offline-first gym tracker &amp; 2D Form Coach lokal di browser.

@@ -1,6 +1,6 @@
 {
-  "name": "Ayo-Olahraga",
-  "short_name": "Ayo-Olahraga",
+  "name": "PAKAT",
+  "short_name": "PAKAT",
   "description": "Next-gen offline-first fitness tracker, biomechanical heatmap, and smart progressive overload",
   "start_url": "/tracker",
   "display": "standalone",

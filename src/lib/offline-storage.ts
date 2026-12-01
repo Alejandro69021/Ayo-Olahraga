@@ -34,6 +34,10 @@ export interface WorkoutSessionPayload {
     name: string;
     sets: LoggedSet[];
   }[];
+  programContext?: {
+    weekIndex: number;
+    sessionLabel: string;
+  };
   synced: boolean;
 }
 

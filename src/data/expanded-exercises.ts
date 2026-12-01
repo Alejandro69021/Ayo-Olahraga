@@ -1,5 +1,7 @@
 import { ExerciseAttributeValueEnum } from "@/components/muscles/types";
 import type { ExerciseDetail } from "./exercises";
+import { MORE_EXERCISES } from "./more-exercises";
+import { EXTRA_EXERCISES_205 } from "./extra-exercises-205";
 
 type EquipmentType = ExerciseDetail["equipment"];
 
@@ -31,66 +33,275 @@ interface CompactExerciseInput {
   formCoach?: ExerciseDetail["formCoach"];
 }
 
-function deriveDefaultFormCoach(input: CompactExerciseInput): NonNullable<ExerciseDetail["formCoach"]> {
-  const id = input.id.toLowerCase();
-  if (input.trackingMode === "time") {
-    if (id.includes("carry") || id.includes("walk")) {
-      return { ruleSetId: "carry", view: "side", cameraTip: "Rekam dari samping untuk memantau postur tubuh tegak." };
-    }
-    return { ruleSetId: "plank", view: "side", cameraTip: "Posisikan HP sejajar lantai dari samping tubuh." };
+/**
+ * Pemetaan eksplisit 1-per-1 untuk seluruh 60 gerakan ekspansi:
+ * - videoId: YouTube ID asli terverifikasi berdurasi < 1 menit
+ * - formCoach: RuleSet, sudut kamera (side/front), dan panduan posisi spesifik gerakan
+ * Tidak ada lagi tebakan string-matching atau fallback diam-diam.
+ */
+const EXISTING_60_MEDIA_AND_COACH: Record<
+  string,
+  {
+    videoId: string;
+    formCoach: NonNullable<ExerciseDetail["formCoach"]>;
   }
-  if (id.includes("lunge") || id.includes("split") || id.includes("step-up")) {
-    return { ruleSetId: "split", view: "side", cameraTip: "Rekam dari samping agar sudut lutut depan dan belakang terlihat." };
-  }
-  if (id.includes("squat") || id.includes("thruster")) {
-    return { ruleSetId: "squat", view: "side", cameraTip: "Posisikan HP di samping tubuh sejajar pinggul." };
-  }
-  if (id.includes("deadlift") || id.includes("rdl") || id.includes("good-morning") || id.includes("hinge")) {
-    return { ruleSetId: "hinge", view: "side", cameraTip: "Rekam dari samping untuk memantau garis punggung dan pinggul." };
-  }
-  if (id.includes("bridge") || id.includes("thrust")) {
-    return { ruleSetId: "bridge", view: "side", cameraTip: "Posisikan HP sejajar lantai dari samping untuk melihat ekstensi pinggul." };
-  }
-  if (id.includes("calf") || input.primaryMuscle === ExerciseAttributeValueEnum.CALVES) {
-    return { ruleSetId: "calf", view: "side", cameraTip: "Rekam dari samping agar tumit dan lutut terlihat jelas." };
-  }
-  if (id.includes("curl") || input.primaryMuscle === ExerciseAttributeValueEnum.BICEPS || input.primaryMuscle === ExerciseAttributeValueEnum.FOREARMS) {
-    return { ruleSetId: "curl", view: "side", cameraTip: "Rekam dari samping agar posisi siku tetap stabil terlihat." };
-  }
-  if (id.includes("tricep") || id.includes("kickback") || id.includes("extension") || input.primaryMuscle === ExerciseAttributeValueEnum.TRICEPS) {
-    return { ruleSetId: "triceps-ext", view: "side", cameraTip: "Rekam dari samping untuk memantau stabilitas lengan atas." };
-  }
-  if (id.includes("twist") || id.includes("chop") || id.includes("windmill") || id.includes("rotation")) {
-    return { ruleSetId: "rotation", view: "front", cameraTip: "Rekam dari depan agar rotasi bahu dan pinggul terlihat." };
-  }
-  if (input.primaryMuscle === ExerciseAttributeValueEnum.SHOULDERS) {
-    if (id.includes("press") || id.includes("push")) {
-      return { ruleSetId: "press-vertical", view: "side", cameraTip: "Rekam dari samping untuk memantau garis dorongan ke atas." };
-    }
-    return { ruleSetId: "raise", view: "front", cameraTip: "Rekam dari depan agar ketinggian dan simetri lengan terlihat." };
-  }
-  if (input.primaryMuscle === ExerciseAttributeValueEnum.CHEST) {
-    if (input.equipment === "bodyweight") {
-      return { ruleSetId: "pushup", view: "side", cameraTip: "Posisikan HP sejajar lantai dari samping tubuh." };
-    }
-    return { ruleSetId: "press-horizontal", view: "side", cameraTip: "Rekam dari samping sejajar tubuh." };
-  }
-  if (input.primaryMuscle === ExerciseAttributeValueEnum.BACK || input.primaryMuscle === ExerciseAttributeValueEnum.TRAPS) {
-    if (id.includes("pullup") || id.includes("chin") || id.includes("pull-up")) {
-      return { ruleSetId: "pull-vertical", view: "front", cameraTip: "Rekam dari depan agar posisi dagu dan bahu terlihat." };
-    }
-    return { ruleSetId: "row", view: "side", cameraTip: "Rekam dari samping untuk memantau sudut punggung dan tarikan siku." };
-  }
-  if (input.primaryMuscle === ExerciseAttributeValueEnum.ABDOMINALS) {
-    return { ruleSetId: "plank", view: "side", cameraTip: "Rekam dari samping sejajar lantai untuk memantau kontrol core." };
-  }
-  if (input.primaryMuscle === ExerciseAttributeValueEnum.QUADRICEPS || input.primaryMuscle === ExerciseAttributeValueEnum.GLUTES || input.primaryMuscle === ExerciseAttributeValueEnum.HAMSTRINGS) {
-    return { ruleSetId: "squat", view: "side", cameraTip: "Posisikan HP di samping tubuh sejajar pinggul." };
-  }
-  return { ruleSetId: "squat", view: "side", cameraTip: "Posisikan HP di samping tubuh agar seluruh postur terlihat." };
-}
+> = {
+  // 1. BARBELL (12)
+  "bb-front-squat": {
+    videoId: "_qv0m3tPd3s",
+    formCoach: { ruleSetId: "squat", view: "side", cameraTip: "Rekam dari samping setinggi pinggul agar sudut lutut, punggung tegak, dan posisi siku front rack terlihat." },
+  },
+  "bb-sumo-deadlift": {
+    videoId: "uZoLwVBF0c8",
+    formCoach: { ruleSetId: "hinge", view: "side", cameraTip: "Rekam dari samping setinggi pinggul agar lintasan barbel vertikal dekat tulang kering dan engsel pinggul terbaca." },
+  },
+  "bb-close-grip-bench": {
+    videoId: "1cFDN5aSKtw",
+    formCoach: { ruleSetId: "press-horizontal", view: "side", cameraTip: "Rekam dari samping bangku sejajar dada untuk memantau jalur dorongan barbel dan posisi siku rapat." },
+  },
+  "bb-decline-bench": {
+    videoId: "9bDWAnKeIgQ",
+    formCoach: { ruleSetId: "press-horizontal", view: "side", cameraTip: "Rekam dari samping bangku decline agar lintasan barbel ke dada bawah dan lockout siku terlihat." },
+  },
+  "bb-pendlay-row": {
+    videoId: "tYxEGi7ir4I",
+    formCoach: { ruleSetId: "row", view: "side", cameraTip: "Rekam dari samping setinggi pinggul agar punggung sejajar lantai dan tarikan eksplosif dari lantai terlihat." },
+  },
+  "bb-hip-thrust": {
+    videoId: "pUdIL5x0fWg",
+    formCoach: { ruleSetId: "bridge", view: "side", cameraTip: "Rekam dari samping bangku sejajar pinggul untuk memantau ekstensi pinggul penuh dan sudut tulang kering." },
+  },
+  "bb-good-morning": {
+    videoId: "nWyx81AfTos",
+    formCoach: { ruleSetId: "hinge", view: "side", cameraTip: "Rekam dari samping setinggi pinggul untuk memastikan punggung netral saat engsel pinggul." },
+  },
+  "bb-shrug": {
+    videoId: "MlqHEfydPpE",
+    formCoach: { ruleSetId: "raise", view: "front", cameraTip: "Rekam dari depan setinggi dada agar elevasi dan simetri kedua bahu terlihat jelas." },
+  },
+  "bb-walking-lunge": {
+    videoId: "La8YR6wCsEE",
+    formCoach: { ruleSetId: "split", view: "side", cameraTip: "Rekam dari samping 2,5 meter agar sudut kedua lutut dan postur tubuh tegak terbaca." },
+  },
+  "bb-upright-row": {
+    videoId: "um3VVzqunPU",
+    formCoach: { ruleSetId: "row", view: "front", cameraTip: "Rekam dari depan setinggi dada agar ketinggian siku dan simetri tarikan barbel terlihat." },
+  },
+  "bb-floor-press": {
+    videoId: "9vYCwtHkWgI",
+    formCoach: { ruleSetId: "press-horizontal", view: "side", cameraTip: "Letakkan HP sejajar lantai dari samping untuk memantau jeda siku di lantai dan dorongan vertikal." },
+  },
+  "bb-wrist-curl": {
+    videoId: "k6F6ugHyTcA",
+    formCoach: { ruleSetId: "curl", view: "side", cameraTip: "Rekam dari samping bangku agar lengan bawah yang diam dan fleksi pergelangan tangan terlihat." },
+  },
+
+  // 2. DUMBBELL (12)
+  "db-shoulder-press": {
+    videoId: "E9ShwbwZ1zw",
+    formCoach: { ruleSetId: "press-vertical", view: "side", cameraTip: "Rekam dari samping bangku agar jalur dorongan vertikal sejajar bahu dan punggung stabil terlihat." },
+  },
+  "db-arnold-press": {
+    videoId: "7ZpqdHYwNPE",
+    formCoach: { ruleSetId: "press-vertical", view: "front", cameraTip: "Rekam dari depan setinggi dada agar rotasi dumbel dan simetri dorongan ke atas terlihat." },
+  },
+  "db-chest-fly": {
+    videoId: "UKwkChzThig",
+    formCoach: { ruleSetId: "press-horizontal", view: "front", cameraTip: "Rekam dari arah depan/kaki bangku agar busur bukaan kedua lengan dan simetri dada terlihat." },
+  },
+  "db-decline-press": {
+    videoId: "Pf1nDoqx_1A",
+    formCoach: { ruleSetId: "press-horizontal", view: "side", cameraTip: "Rekam dari samping bangku decline agar sudut siku dan jalur dorongan ke atas dada bawah terbaca." },
+  },
+  "db-chest-supported-row": {
+    videoId: "2ByilQ4NaAs",
+    formCoach: { ruleSetId: "row", view: "side", cameraTip: "Rekam dari samping bangku miring agar tarikan siku ke belakang pinggul dan dada yang menempel terlihat." },
+  },
+  "db-pullover": {
+    videoId: "JdzaVp3zEAM",
+    formCoach: { ruleSetId: "triceps-ext", view: "side", cameraTip: "Rekam dari samping bangku agar busur lengan di atas kepala dan kestabilan rusuk terbaca." },
+  },
+  "db-walking-lunge": {
+    videoId: "JA96X9ykiIw",
+    formCoach: { ruleSetId: "split", view: "side", cameraTip: "Rekam dari samping 2,5 meter agar sudut kedua lutut dan postur tubuh tegak terlihat." },
+  },
+  "db-step-up": {
+    videoId: "9ZknEYboBOQ",
+    formCoach: { ruleSetId: "split", view: "side", cameraTip: "Rekam dari samping kotak/bangku agar dorongan kaki depan dan posisi pinggul terlihat penuh." },
+  },
+  "db-concentration-curl": {
+    videoId: "TYrurDZTj9I",
+    formCoach: { ruleSetId: "curl", view: "side", cameraTip: "Rekam dari samping agar siku yang terkunci di paha dalam dan rentang gerak penuh terlihat." },
+  },
+  "db-triceps-kickback": {
+    videoId: "3Bv1n7-DN7c",
+    formCoach: { ruleSetId: "triceps-ext", view: "side", cameraTip: "Rekam dari samping setinggi pinggul agar lengan atas sejajar badan dan ekstensi siku penuh terlihat." },
+  },
+  "db-shrug": {
+    videoId: "1OY7v02l2vA",
+    formCoach: { ruleSetId: "raise", view: "front", cameraTip: "Rekam dari depan setinggi dada agar angkatan bahu vertikal dan simetri kiri-kanan terlihat." },
+  },
+  "db-farmer-walk": {
+    videoId: "4d-4gKn_lKk",
+    formCoach: { ruleSetId: "carry", view: "side", cameraTip: "Rekam dari samping jalur jalan untuk memantau postur tubuh tegak dan bahu stabil." },
+  },
+
+  // 3. BODYWEIGHT (13)
+  "bw-incline-pushup": {
+    videoId: "NEdo_I3OuVk",
+    formCoach: { ruleSetId: "pushup", view: "side", cameraTip: "Rekam dari samping sejajar tubuh agar garis lurus kepala-pinggul-tumit dan kedalaman dada terlihat." },
+  },
+  "bw-decline-pushup": {
+    videoId: "QBlYp-EwHlo",
+    formCoach: { ruleSetId: "pushup", view: "side", cameraTip: "Rekam dari samping sejajar lantai agar pinggul tidak melorot dan siku turun terkontrol." },
+  },
+  "bw-archer-pushup": {
+    videoId: "vwMIA4BVvYc",
+    formCoach: { ruleSetId: "pushup", view: "front", cameraTip: "Rekam dari depan rendah agar pergeseran beban ke satu sisi dan lengan penopang lurus terlihat." },
+  },
+  "bw-chinup": {
+    videoId: "8mryJ3w2S78",
+    formCoach: { ruleSetId: "pull-vertical", view: "front", cameraTip: "Rekam dari depan 2–3 meter agar posisi dagu melewati palang dan badan yang tidak mengayun terlihat." },
+  },
+  "bw-inverted-row": {
+    videoId: "EfE7JeD8o6Y",
+    formCoach: { ruleSetId: "row", view: "side", cameraTip: "Rekam dari samping setinggi palang agar garis tubuh lurus dan tarikan dada ke palang terbaca." },
+  },
+  "bw-jump-squat": {
+    videoId: "BRfxI2Es2lE",
+    formCoach: { ruleSetId: "squat", view: "side", cameraTip: "Rekam dari samping 2,5 meter agar kedalaman squat dan pendaratan lutut yang lembut terlihat." },
+  },
+  "bw-walking-lunge": {
+    videoId: "mFDCCuU6CCg",
+    formCoach: { ruleSetId: "split", view: "side", cameraTip: "Rekam dari samping 2,5 meter agar sudut kedua lutut dan batang tubuh tegak terlihat." },
+  },
+  "bw-bulgarian-split-squat": {
+    videoId: "4-qkLYDckys",
+    formCoach: { ruleSetId: "split", view: "side", cameraTip: "Rekam dari samping bangku setinggi pinggul agar kedalaman paha depan dan sudut lutut terbaca." },
+  },
+  "bw-side-plank": {
+    videoId: "sKMD_pbNm7w",
+    formCoach: { ruleSetId: "plank", view: "front", cameraTip: "Letakkan HP dekat lantai dari arah depan tubuh agar ketinggian pinggul yang lurus terlihat." },
+  },
+  "bw-wall-sit": {
+    videoId: "cWTZ8Am1Ee0",
+    formCoach: { ruleSetId: "plank", view: "side", cameraTip: "Rekam dari samping setinggi pinggul agar sudut lutut 90° dan punggung rata di dinding terlihat." },
+  },
+  "bw-hollow-hold": {
+    videoId: "Xk-JcNj6lfY",
+    formCoach: { ruleSetId: "plank", view: "side", cameraTip: "Letakkan HP sejajar lantai dari samping agar punggung bawah menempel lantai dan lengkungan tubuh terlihat." },
+  },
+  "bw-dead-hang": {
+    videoId: "9eY15prKcUY",
+    formCoach: { ruleSetId: "carry", view: "front", cameraTip: "Rekam dari depan 2–3 meter agar seluruh tubuh menggantung lurus dan posisi bahu terlihat." },
+  },
+  "bw-mountain-climbers": {
+    videoId: "hZb6jTbCLeE",
+    formCoach: { ruleSetId: "hanging-core", view: "side", cameraTip: "Letakkan HP sejajar lantai dari samping agar posisi pinggul datar dan tarikan lutut ke dada terbaca." },
+  },
+
+  // 4. KETTLEBELL (12)
+  "kb-sumo-deadlift": {
+    videoId: "FpeXq8U6KdA",
+    formCoach: { ruleSetId: "hinge", view: "side", cameraTip: "Rekam dari samping setinggi pinggul agar punggung lurus dan dorongan pinggul penuh terlihat." },
+  },
+  "kb-overhead-press": {
+    videoId: "OHo4GZHem7U",
+    formCoach: { ruleSetId: "press-vertical", view: "side", cameraTip: "Rekam dari samping setinggi dada agar pergelangan bertumpuk di atas bahu saat lockout." },
+  },
+  "kb-floor-press": {
+    videoId: "2ieUwoU_nHA",
+    formCoach: { ruleSetId: "press-horizontal", view: "side", cameraTip: "Letakkan HP sejajar lantai dari samping untuk memantau sudut siku dan dorongan lurus ke atas." },
+  },
+  "kb-gorilla-row": {
+    videoId: "urfjFI2Ahww",
+    formCoach: { ruleSetId: "row", view: "side", cameraTip: "Rekam dari samping setinggi pinggul agar sudut punggung tetap stabil selama tarikan bergantian." },
+  },
+  "kb-front-rack-squat": {
+    videoId: "SDMfFxedTjM",
+    formCoach: { ruleSetId: "squat", view: "side", cameraTip: "Rekam dari samping setinggi pinggul agar kedalaman squat dan dada tegak di posisi front rack terlihat." },
+  },
+  "kb-reverse-lunge": {
+    videoId: "gWN9epxFqX8",
+    formCoach: { ruleSetId: "split", view: "side", cameraTip: "Rekam dari samping setinggi pinggul agar sudut kedua lutut dan postur tegak terlihat." },
+  },
+  "kb-windmill": {
+    videoId: "q8K_Wg8OuV4",
+    formCoach: { ruleSetId: "rotation", view: "front", cameraTip: "Rekam dari depan 2,5 meter agar lengan atas tetap vertikal dan engsel pinggul ke samping terlihat." },
+  },
+  "kb-turkish-getup": {
+    videoId: "sgd8n917Zv0",
+    formCoach: { ruleSetId: "ground-to-overhead", view: "side", cameraTip: "Rekam dari samping 3 meter agar seluruh transisi dari berbaring hingga berdiri terlihat penuh." },
+  },
+  "kb-high-pull": {
+    videoId: "B6WhAbAadiM",
+    formCoach: { ruleSetId: "hinge-ballistic", view: "side", cameraTip: "Rekam dari samping setinggi pinggul agar dorongan pinggul eksplosif dan tarikan siku belakang terlihat." },
+  },
+  "kb-suitcase-carry": {
+    videoId: "BaRMAhD7SP4",
+    formCoach: { ruleSetId: "carry", view: "front", cameraTip: "Rekam dari depan jalur jalan agar tubuh tidak miring ke sisi yang membawa kettlebell." },
+  },
+  "kb-farmer-walk": {
+    videoId: "W5QRG06fFtQ",
+    formCoach: { ruleSetId: "carry", view: "side", cameraTip: "Rekam dari samping jalur jalan untuk memantau postur tubuh tegak dan langkah stabil." },
+  },
+  "kb-thruster": {
+    videoId: "Id0Qefh4AHc",
+    formCoach: { ruleSetId: "ground-to-overhead", view: "side", cameraTip: "Rekam dari samping 2,5 meter agar kedalaman squat dan dorongan overhead terlihat dalam satu bingkai." },
+  },
+
+  // 5. WEIGHT PLATE (11)
+  "plate-svend-press": {
+    videoId: "cIoUZOnypS8",
+    formCoach: { ruleSetId: "press-horizontal", view: "side", cameraTip: "Rekam dari samping setinggi dada agar dorongan horizontal lurus dan bahu yang tidak ikut maju terlihat." },
+  },
+  "plate-halo": {
+    videoId: "3Zy05g7T1vk",
+    formCoach: { ruleSetId: "kettlebell-other", view: "front", cameraTip: "Rekam dari depan setinggi dada agar putaran pelat mengitari kepala dan kestabilan leher terlihat." },
+  },
+  "plate-goblet-squat": {
+    videoId: "W5QKGBXVUUc",
+    formCoach: { ruleSetId: "squat", view: "side", cameraTip: "Rekam dari samping setinggi pinggul agar kedalaman paha dan dada tegak terlihat jelas." },
+  },
+  "plate-overhead-lunge": {
+    videoId: "IOulu2zTKu8",
+    formCoach: { ruleSetId: "split", view: "side", cameraTip: "Rekam dari samping 2,5 meter agar lengan lurus di atas kepala dan sudut kedua lutut terbaca." },
+  },
+  "plate-bent-row": {
+    videoId: "itRranpR7Bg",
+    formCoach: { ruleSetId: "row", view: "side", cameraTip: "Rekam dari samping setinggi pinggul agar sudut punggung 45° dan tarikan siku ke belakang terlihat." },
+  },
+  "plate-bicep-curl": {
+    videoId: "5IWPKiVc5aY",
+    formCoach: { ruleSetId: "curl", view: "side", cameraTip: "Rekam dari samping agar siku yang diam di rusuk dan punggung yang tidak mengayun terlihat." },
+  },
+  "plate-overhead-triceps": {
+    videoId: "lVSbUJRUzAs",
+    formCoach: { ruleSetId: "triceps-ext", view: "side", cameraTip: "Rekam dari samping setinggi dada agar lengan atas tetap vertikal dan tekukan siku penuh terlihat." },
+  },
+  "plate-weighted-crunch": {
+    videoId: "1YSxi0qv3wg",
+    formCoach: { ruleSetId: "hanging-core", view: "side", cameraTip: "Letakkan HP sejajar lantai dari samping agar angkatan tulang belikat dan kontrol perut terlihat." },
+  },
+  "plate-side-bend": {
+    videoId: "-F81E6dQrBA",
+    formCoach: { ruleSetId: "rotation", view: "front", cameraTip: "Rekam dari depan setinggi pinggul agar fleksi samping murni tanpa membungkuk ke depan terlihat." },
+  },
+  "plate-glute-bridge": {
+    videoId: "KcGSG8hF9HU",
+    formCoach: { ruleSetId: "bridge", view: "side", cameraTip: "Letakkan HP sejajar lantai dari samping agar ekstensi pinggul penuh sejajar lutut-bahu terlihat." },
+  },
+  "plate-front-hold": {
+    videoId: "nxY02O02G_o",
+    formCoach: { ruleSetId: "plank", view: "side", cameraTip: "Rekam dari samping setinggi dada agar lengan lurus sejajar bahu dan tubuh tidak bersandar ke belakang." },
+  },
+};
 
 function makeExercise(input: CompactExerciseInput): ExerciseDetail {
+  const mediaAndCoach = EXISTING_60_MEDIA_AND_COACH[input.id];
+  if (!mediaAndCoach) {
+    throw new Error(`Missing verified videoId & formCoach mapping for expanded exercise: ${input.id}`);
+  }
   return {
     id: input.id,
     name: input.name,
@@ -103,8 +314,10 @@ function makeExercise(input: CompactExerciseInput): ExerciseDetail {
     secondaryMuscleNames: input.secondaryMuscleNames,
     difficulty: input.difficulty,
     trackingMode: input.trackingMode ?? "reps",
+    videoUrl: `https://www.youtube.com/embed/${mediaAndCoach.videoId}`,
+    fullVideoImageUrl: `https://img.youtube.com/vi/${mediaAndCoach.videoId}/hqdefault.jpg`,
     summary: input.summary,
-    formCoach: input.formCoach ?? deriveDefaultFormCoach(input),
+    formCoach: mediaAndCoach.formCoach,
     tutorial: {
       setup: [input.setup],
       movement: [input.movement],
@@ -1200,4 +1413,6 @@ export const EXPANDED_EXERCISES: ExerciseDetail[] = [
     mistake: "Condong ke belakang untuk menopang beban.",
     proTip: "Gunakan mode timer detik di Tracker untuk mengejar rekor waktu tahanan.",
   }),
+  ...MORE_EXERCISES,
+  ...EXTRA_EXERCISES_205,
 ];

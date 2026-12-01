@@ -170,10 +170,16 @@ describe("program/generator", () => {
     }
   });
 
-  it('g. profil hanya ["bodyweight"] -> warnings menyebut HAMSTRINGS atau TRAPS', () => {
+  it('g. profil hanya ["bodyweight"] -> semua gerakan murni bodyweight dan warnings valid', () => {
     const plan = generatePlan(makeProfile({ equipment: ["bodyweight"] }));
-    const joined = plan.warnings.join(" ");
-    expect(joined.includes("HAMSTRINGS") || joined.includes("TRAPS")).toBe(true);
+    expect(Array.isArray(plan.warnings)).toBe(true);
+    for (const week of plan.weeks) {
+      for (const sess of week.sessions) {
+        for (const planned of sess.exercises) {
+          expect(exerciseMap.get(planned.exerciseId)?.equipment).toBe("bodyweight");
+        }
+      }
+    }
   });
 
   it('h. prioritas ["CHEST"] -> set mingguan CHEST minggu 1 >= tanpa prioritas', () => {

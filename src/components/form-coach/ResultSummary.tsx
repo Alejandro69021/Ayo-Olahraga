@@ -100,8 +100,8 @@ export default function ResultSummary({
     avgScore >= 80 ? "text-[#DFFF00]" : avgScore >= 60 ? "text-amber-400" : "text-red-400";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-lg animate-in fade-in duration-200">
-      <div className="w-full max-w-md max-h-[92vh] overflow-y-auto bg-neutral-950 border border-neutral-800 rounded-2xl p-4 sm:p-6 shadow-2xl flex flex-col gap-4 sm:gap-5">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 animate-in fade-in duration-150">
+      <div className="w-full sm:max-w-md max-h-[92vh] overflow-y-auto bg-[#111113] border-t sm:border border-white/10 rounded-t-3xl sm:rounded-2xl p-4 sm:p-6 flex flex-col gap-4 sm:gap-5">
         {/* Header Ringkasan */}
         <div className="flex items-center gap-3 border-b border-neutral-800 pb-4">
           <div className="p-3 bg-[#DFFF00]/10 border border-[#DFFF00]/30 rounded-xl text-[#DFFF00]">
@@ -205,7 +205,7 @@ export default function ResultSummary({
             <button
               type="button"
               onClick={() => onApplyReps(summaryData)}
-              className="w-full py-3.5 px-4 rounded-xl bg-lime-400 hover:bg-lime-300 text-black font-metric font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-lime-400/20 transition-all active:scale-98"
+              className="w-full py-3.5 px-4 rounded-xl bg-[#DFFF00] hover:bg-[#EAFF4D] text-black font-metric font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-colors active:scale-98"
             >
               <Check className="w-4 h-4 stroke-[3]" />
               <span>Pakai {totalReps} repetisi untuk set berikutnya</span>

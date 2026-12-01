@@ -11,37 +11,31 @@ const config: Config = {
       colors: {
         background: "var(--background)",
         foreground: "var(--foreground)",
+        surface: {
+          DEFAULT: "#111113",
+          elevated: "#18181B",
+        },
         volt: {
           DEFAULT: "#DFFF00",
           light: "#EAFF4D",
           dark: "#BFE000",
-          glow: "rgba(223, 255, 0, 0.4)",
         },
         onyx: {
-          950: "#080808",
-          900: "#0E0E0E",
-          850: "#141414",
-          800: "#1C1C1C",
-          700: "#282828",
-          600: "#383838",
-        },
-        pump: {
-          DEFAULT: "#FF3E00",
-          glow: "rgba(255, 62, 0, 0.5)",
+          950: "#09090B",
+          900: "#111113",
+          850: "#16161A",
+          800: "#1C1C21",
+          700: "#27272A",
+          600: "#3F3F46",
         },
       },
       fontFamily: {
-        metric: ["var(--font-oswald)", "Oswald", "Impact", "sans-serif"],
-        sans: ["var(--font-inter)", "Inter", "-apple-system", "BlinkMacSystemFont", "sans-serif"],
-      },
-      boxShadow: {
-        volt: "0 0 20px rgba(223, 255, 0, 0.35)",
-        "volt-lg": "0 0 35px rgba(223, 255, 0, 0.5)",
-        pump: "0 0 20px rgba(255, 62, 0, 0.4)",
+        metric: ["var(--font-barlow)", "Barlow Condensed", "Impact", "sans-serif"],
+        sans: ["var(--font-jakarta)", "Plus Jakarta Sans", "-apple-system", "BlinkMacSystemFont", "sans-serif"],
+        mono: ["var(--font-mono)", "JetBrains Mono", "ui-monospace", "monospace"],
       },
     },
   },
   plugins: [],
 };
 export default config;
-

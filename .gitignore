@@ -12,9 +12,14 @@
 /.data/
 *.log
 
-# local env files
-.env
-.env*.local
+# local env & sensitive files
+.env*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+*.pem
+*.key
 
 # typescript
 *.tsbuildinfo

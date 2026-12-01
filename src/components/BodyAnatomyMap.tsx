@@ -64,7 +64,7 @@ export const MuscleIllustration = ({
     return cn(
       "cursor-pointer transition-all duration-100 ease-out",
       isSelected
-        ? "fill-lime-400 filter drop-shadow-[0_0_6px_rgba(163,230,53,0.5)]"
+        ? "fill-[#DFFF00]"
         : "fill-[#1E2333] hover:fill-[#FF5722] group-hover:fill-[#FF5722]",
     );
   };
@@ -1252,7 +1252,7 @@ export function BodyAnatomyMap({
       <div className="w-full max-w-xl mt-4 pt-4 border-t border-gray-800">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <span className="text-xs font-semibold text-gray-300">
-            Selected Muscles ({selectedMuscles.length}):
+            Otot Terpilih: {selectedMuscles.length}
           </span>
           <div className="flex gap-2">
             {onSelectAll && (
@@ -1261,7 +1261,7 @@ export function BodyAnatomyMap({
                 onClick={onSelectAll}
                 className="text-xs text-blue-400 hover:underline font-medium"
               >
-                Select All
+                Pilih Semua
               </button>
             )}
             <span className="text-gray-600">•</span>

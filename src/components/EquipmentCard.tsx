@@ -49,22 +49,22 @@ export const EquipmentCard: React.FC<EquipmentCardProps> = ({
           handleClick();
         }
       }}
-      className={`relative cursor-pointer p-4 sm:p-5 rounded-2xl transition-all duration-200 flex flex-col justify-between group outline-none select-none ${
+      className={`relative cursor-pointer p-4 sm:p-5 rounded-2xl transition-colors duration-150 flex flex-col justify-between group outline-none select-none ${
         locked
-          ? "bg-gradient-to-b from-[#15130E] to-[#0E0C09] border-2 border-amber-500/40 hover:border-amber-400 shadow-md shadow-amber-500/5 hover:-translate-y-0.5"
+          ? "bg-[#111113] border border-amber-500/35 hover:border-amber-400"
           : selected
-          ? "bg-[#16181F] border-2 border-lime-400 shadow-md shadow-lime-500/10 -translate-y-0.5"
-          : "bg-[#101115] border border-zinc-800 hover:border-zinc-700 hover:bg-[#13151B]"
+          ? "bg-[#16161A] border border-[#DFFF00]"
+          : "bg-[#111113] border border-white/[0.08] hover:border-white/[0.16] hover:bg-[#16161A]"
       }`}
     >
       {/* Top Row: Vector Icon + Indicator Badge */}
       <div className="flex items-start justify-between">
         <div
-          className={`w-12 h-12 rounded-xl flex items-center justify-center transition-all ${
+          className={`w-12 h-12 rounded-xl flex items-center justify-center transition-colors ${
             locked
               ? "bg-amber-400/15 text-amber-400 border border-amber-400/30 group-hover:bg-amber-400 group-hover:text-black"
               : selected
-              ? "bg-lime-400 text-black shadow-sm"
+              ? "bg-[#DFFF00] text-black"
               : "bg-zinc-800/80 text-zinc-400 group-hover:text-zinc-200 group-hover:bg-zinc-800"
           }`}
         >

@@ -289,32 +289,47 @@ export const FORM_COACH_MATRIX: readonly FormCoachEntry[] = [
     checks: [CK.upperArmFixed, CK.pressLockout], notScored: ["Siku melebar ke samping hanya terbaca dari depan.", "Lintasan dumbel tidak dilacak."],
     readingRefs: [], honestNote: "Tidak ada jurnal peer-reviewed terverifikasi untuk kriteria form gerakan ini; semua cek berstatus praktik pelatih." },
 
-  // ===== KATALOG EKSPANSI (60 GERAKAN TAMBAHAN) =====
+  // ===== KATALOG EKSPANSI (108 GERAKAN TAMBAHAN TERVERIFIKASI) =====
   ...EXPANDED_EXERCISES.map((ex): FormCoachEntry => {
     const family = ex.formCoach?.ruleSetId ?? "squat";
     const primaryView: CoachView = ex.formCoach?.view === "front" ? "depan" : "samping";
     const mode: "reps" | "hold" = ex.trackingMode === "time" ? "hold" : "reps";
+    const checksByFamily: Record<string, readonly CoachCheck[]> = {
+      squat: [CK.squatDepth, CK.trunkLean],
+      "squat-overhead": [CK.squatDepth, CK.overheadArms],
+      split: [CK.lungeTrunk, CK.frontKneeAngle],
+      hinge: [CK.hingeNotSquat, CK.hipLockout],
+      "hinge-ballistic": [CK.hingeNotSquat, CK.noLeanBack],
+      pushup: [CK.pushDepth, CK.hipSag, CK.hipPike],
+      "pike-pushup": [CK.pushDepth, CK.pikeHipHigh],
+      plank: [CK.hipSag, CK.hipPike],
+      bridge: [CK.fullHipExt, CK.heelPress],
+      calf: [CK.straightKnee, CK.calfRom],
+      "press-horizontal": [CK.pressLockout, CK.pressSymmetry],
+      "press-vertical": [CK.ohpStack, CK.pressLockout],
+      row: [CK.trunkStable, CK.rowElbowBack],
+      "pull-vertical": [CK.pullRom, CK.noKip],
+      dip: [CK.dipDepth, CK.noShrug],
+      curl: [CK.elbowFixed, CK.noBodySwing],
+      raise: [CK.raiseHeight, CK.noBodySwing],
+      "triceps-ext": [CK.upperArmFixed, CK.pressLockout],
+      "prone-extension": [CK.neckNeutral, CK.symmetricLift],
+      "hanging-core": [CK.kneeRaiseHeight, CK.noSwing],
+      rotation: [CK.twistRotation, CK.trunkStable],
+      carry: [CK.uprightCarry],
+      "kettlebell-other": [CK.headStill, CK.upperArmFixed],
+      "ground-to-overhead": [CK.legsThenArms, CK.overheadArms],
+    };
     return {
       exerciseId: ex.id,
       family,
       tier: "B",
       primaryView,
       mode,
-      checks:
-        mode === "hold"
-          ? [CK.hipSag, CK.hipPike]
-          : family === "squat" || family === "split"
-          ? [CK.squatDepth, CK.trunkLean]
-          : family === "hinge"
-          ? [CK.hingeNotSquat, CK.hipLockout]
-          : family === "curl"
-          ? [CK.elbowFixed, CK.noBodySwing]
-          : family === "raise"
-          ? [CK.raiseHeight, CK.noBodySwing]
-          : [CK.noBodySwing],
+      checks: checksByFamily[family] ?? [CK.noBodySwing],
       notScored: [NS_SPINE],
       readingRefs: POSE_VALIDITY_REFS,
-      honestNote: "Cek postur 2D berbasis prinsip umum keluarga gerakan; ambang sudut bersifat heuristik.",
+      honestNote: "Cek postur 2D berbasis prinsip keluarga gerakan spesifik; ambang sudut bersifat heuristik.",
     };
   }),
 ];

@@ -54,8 +54,8 @@ export const FormCoachModal: React.FC<FormCoachModalProps> = ({
   if (!exercise) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-3 bg-black/90 backdrop-blur-md animate-in fade-in duration-200 motion-reduce:animate-none">
-      <div className="relative w-full h-full sm:h-[90vh] sm:max-h-[850px] max-w-3xl bg-[#090A0F] border-0 sm:border border-zinc-800 rounded-none sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-3 bg-black/90 animate-in fade-in duration-150 motion-reduce:animate-none">
+      <div className="relative w-full h-[100dvh] sm:h-[90dvh] sm:max-h-[850px] max-w-3xl bg-[#090A0F] border-0 sm:border border-zinc-800 rounded-none sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col">
         <CameraStage
           exerciseId={exercise.id}
           exerciseName={exercise.name}

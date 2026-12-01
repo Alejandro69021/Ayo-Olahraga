@@ -3,9 +3,10 @@
 @import "tailwindcss/utilities";
 
 :root {
-  --background: #080808;
-  --foreground: #F5F5F7;
-  --accent-lime: #CCFF00;
+  --background: #09090B;
+  --surface: #111113;
+  --foreground: #F4F4F5;
+  --accent-lime: #DFFF00;
 }
 
 body {
@@ -19,10 +20,12 @@ body {
 .font-metric {
   font-family: var(--font-barlow), "Barlow Condensed", -apple-system, sans-serif;
   letter-spacing: -0.015em;
+  font-variant-numeric: tabular-nums;
 }
 
 .font-mono {
   font-family: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Custom sleek scrollbar */
@@ -61,6 +64,27 @@ body {
 /* Prevent unwanted mobile pull-to-refresh & double-tap zoom on buttons */
 button, input {
   touch-action: manipulation;
+}
+
+/* Custom Volt range slider (replaces plain browser blue slider) */
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #DFFF00;
+  border: 2px solid #09090B;
+  cursor: pointer;
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: #DFFF00;
+  border: 2px solid #09090B;
+  cursor: pointer;
 }
 
 /* Smooth anchor scrolling */
@@ -103,24 +127,21 @@ html {
   animation: barRise 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Full-width balanced glassy navbar */
+/* Full-width balanced solid navbar */
 .landing-navbar {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   z-index: 50;
-  background: #080808;
+  background: #09090B;
   border-bottom: 1px solid transparent;
-  transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, backdrop-filter 0.25s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
 .landing-navbar.is-scrolled {
-  background: rgba(8, 8, 8, 0.65);
-  backdrop-filter: blur(20px) saturate(150%);
-  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  background: rgba(9, 9, 11, 0.96);
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
 }
 
 .landing-navbar-inner {

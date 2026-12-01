@@ -9,7 +9,7 @@ import {
   ShieldAlert,
   Dumbbell,
   Check,
-  Sparkles,
+  Target,
   BookOpen,
   ChevronDown,
   Layers,
@@ -17,6 +17,7 @@ import {
   Camera,
   WifiOff,
 } from "lucide-react";
+import { ResponsiveSheet } from "@/components/ui/ResponsiveSheet";
 import { ExerciseDetail } from "@/data/exercises";
 import { getYouTubeEmbedUrl } from "@/lib/youtube";
 
@@ -70,29 +71,36 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
     : null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="relative w-full max-w-2xl bg-[#0c0e14] border border-gray-800/90 rounded-2xl shadow-2xl shadow-black/80 overflow-hidden max-h-[92vh] flex flex-col">
+    <ResponsiveSheet
+      open={Boolean(exercise)}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={`Tutorial ${exercise.name}`}
+      maxWidthClass="sm:max-w-2xl"
+    >
         {/* Modal Header */}
-        <div className="px-5 py-3.5 border-b border-gray-800/80 flex items-start justify-between bg-gray-900/40">
-          <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-orange-500/15 text-orange-400 border border-orange-500/30">
+        <div className="px-4 sm:px-5 py-3.5 border-b border-white/[0.08] flex items-start justify-between gap-2 bg-[#111113]">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-1.5">
+              <span className="px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider bg-orange-500/15 text-[#DFFF00] border border-orange-500/30">
                 {exercise.equipmentLabel}
               </span>
-              <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-blue-500/15 text-blue-400 border border-blue-500/30">
+              <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-blue-500/15 text-blue-400 border border-blue-500/30 max-w-full truncate">
                 {exercise.primaryMuscleName}
               </span>
               <span className="px-2 py-0.5 rounded text-[10px] font-medium text-emerald-400 bg-emerald-500/10 border border-emerald-500/20">
                 {exercise.difficulty}
               </span>
             </div>
-            <h2 className="text-base sm:text-lg font-black text-white tracking-tight">
+            <h2 className="text-base sm:text-lg font-black text-white tracking-tight leading-snug">
               {exercise.name}
             </h2>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-xl bg-gray-800/80 text-gray-400 hover:text-white hover:bg-gray-700 transition-colors"
+            aria-label="Tutup modal tutorial"
+            className="p-1.5 rounded-xl bg-gray-800/80 text-gray-400 hover:text-white hover:bg-gray-700 transition-colors shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
@@ -298,7 +306,7 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
         {/* Modal Footer */}
         <div className="p-4 border-t border-gray-800 bg-gray-900/60 flex items-center justify-between">
           <div className="text-[11px] text-gray-400 flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-orange-400" />
+            <Target className="w-3.5 h-3.5 text-orange-400" />
             <span>Format video pendek demonstrasi presisi</span>
           </div>
 
@@ -310,7 +318,7 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
                   onClose();
                   onStartFormCoach(exercise);
                 }}
-                className="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 bg-lime-400 hover:bg-lime-300 text-black font-metric uppercase tracking-wider transition-colors shadow-lg shadow-lime-400/20"
+                className="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 bg-[#DFFF00] hover:bg-[#EAFF4D] text-black font-metric uppercase tracking-wider transition-colors"
               >
                 <Camera className="w-4 h-4 stroke-[2.5]" />
                 <span>Cek Form dengan Kamera</span>
@@ -318,7 +326,7 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
             )}
             <button
               onClick={onClose}
-              className="px-3.5 py-2 rounded-xl text-xs font-bold text-gray-400 hover:text-white bg-gray-800/80 hover:bg-gray-700 transition-colors"
+              className="px-3.5 py-2 rounded-xl text-xs font-bold text-zinc-400 hover:text-white bg-zinc-800 hover:bg-zinc-700 transition-colors"
             >
               Tutup
             </button>
@@ -328,10 +336,10 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
                   onSelectForWorkout(exercise);
                   onClose();
                 }}
-                className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-lg ${
+                className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors ${
                   isSelected
-                    ? "bg-emerald-600 text-white hover:bg-emerald-500 shadow-emerald-600/20"
-                    : "bg-orange-500 text-white hover:bg-orange-400 shadow-orange-500/20"
+                    ? "bg-emerald-500 text-black hover:bg-emerald-400"
+                    : "bg-[#DFFF00] text-black hover:bg-[#EAFF4D]"
                 }`}
               >
                 {isSelected ? (
@@ -347,7 +355,6 @@ export const TutorialModal: React.FC<TutorialModalProps> = ({
             )}
           </div>
         </div>
-      </div>
-    </div>
+    </ResponsiveSheet>
   );
 };

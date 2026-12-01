@@ -9,11 +9,10 @@ import { pickVisibleSide } from "@/lib/pose/geometry";
 import { RepCounter, CounterUpdate } from "@/lib/pose/rep-counter";
 import { PoseGate } from "@/lib/pose/gating";
 import {
-  SQUAT_RULESET,
   getRuleSetForExercise,
   setBallisticFps,
 } from "@/lib/pose/rules/config";
-import { PoseFrame } from "@/lib/pose/rules/types";
+import { PoseFrame, RuleSet } from "@/lib/pose/rules/types";
 import { LandmarkSmoother } from "@/lib/pose/smoothing";
 import FeedbackPanel from "./FeedbackPanel";
 import ResultSummary, { FormCoachSummary } from "./ResultSummary";
@@ -67,9 +66,58 @@ const TARGET_FPS = 30;
 const FRAME_INTERVAL_MS = 30;
 const POSE_SMOOTHING_ALPHA = 0.25;
 
-export const CameraStage: React.FC<CameraStageProps> = ({
-  exerciseId = "bw-air-squat",
-  exerciseName = "Air Squat",
+interface CameraStageActiveProps extends CameraStageProps {
+  exerciseId: string;
+  exerciseName: string;
+  ruleSet: RuleSet;
+}
+
+export const CameraStage: React.FC<CameraStageProps> = (props) => {
+  const resolvedExerciseId = props.exerciseId ?? "bw-air-squat";
+  const resolvedExerciseName = props.exerciseName ?? "Air Squat";
+  const matchedRuleSet = getRuleSetForExercise(resolvedExerciseId);
+
+  if (!matchedRuleSet) {
+    return (
+      <div className="w-full h-full min-h-[420px] bg-[#080808] rounded-none sm:rounded-2xl flex flex-col items-center justify-center gap-4 text-center p-6 border border-zinc-800">
+        <AlertCircle className="w-10 h-10 text-amber-400" />
+        <div className="space-y-1 max-w-sm">
+          <h3 className="font-metric text-base font-extrabold uppercase text-white tracking-wide">
+            Aturan Kamera Tidak Ditemukan
+          </h3>
+          <p className="text-xs text-zinc-400 leading-relaxed">
+            Konfigurasi koreksi postur khusus untuk gerakan{" "}
+            <span className="text-white font-semibold">{resolvedExerciseName}</span>{" "}
+            ({resolvedExerciseId}) belum terdaftar, sehingga kamera tidak dialihkan ke gerakan lain.
+          </p>
+        </div>
+        {props.onClose && (
+          <button
+            type="button"
+            onClick={props.onClose}
+            className="px-5 py-2.5 rounded-full bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-metric font-bold uppercase tracking-wider transition-colors"
+          >
+            Tutup
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <CameraStageActive
+      {...props}
+      exerciseId={resolvedExerciseId}
+      exerciseName={resolvedExerciseName}
+      ruleSet={matchedRuleSet}
+    />
+  );
+};
+
+const CameraStageActive: React.FC<CameraStageActiveProps> = ({
+  exerciseId,
+  exerciseName,
+  ruleSet,
   view,
   cameraTip,
   equipmentLabel,
@@ -123,7 +171,6 @@ export const CameraStage: React.FC<CameraStageProps> = ({
   const lastSessionStatusRef = useRef(sessionStatus);
 
   // RuleSet, RepCounter, dan PoseGate (inisialisasi malas agar constructor tidak terpanggil setiap render)
-  const ruleSet = getRuleSetForExercise(exerciseId) || SQUAT_RULESET;
   const currentView: "side" | "front" =
     view || (ruleSet.view === "front" ? "front" : "side");
   const counterRef = useRef<RepCounter | null>(null);
@@ -837,7 +884,7 @@ export const CameraStage: React.FC<CameraStageProps> = ({
               </button>
 
               {showTipPopover && (
-                <div className="absolute left-0 top-full mt-1.5 z-40 w-64 p-2.5 rounded-xl bg-zinc-900 border border-zinc-700 text-xs text-zinc-200 shadow-2xl backdrop-blur-md">
+                <div className="absolute left-0 top-full mt-1.5 z-40 w-64 p-2.5 rounded-xl bg-[#111113] border border-white/15 text-xs text-zinc-200">
                   <div className="flex items-center justify-between font-bold text-[10px] uppercase text-lime-400 mb-1">
                     <span>Petunjuk Kamera</span>
                     <button

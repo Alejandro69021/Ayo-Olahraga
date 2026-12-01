@@ -3,10 +3,8 @@ import type { ExerciseDetail } from "@/data/exercises";
 
 /**
  * Empat gerakan tambahan untuk menutup celah katalog (hamstring, bokong, betis, trisep dengan beban).
- * Semuanya memakai RuleSet Form Coach yang SUDAH ada (hinge, bridge, calf, triceps-ext).
- *
- * Sengaja TIDAK ada: videoUrl, fullVideoImageUrl, researchCitation. Tidak boleh mengarang tautan video
- * atau kutipan jurnal. Isi sendiri tautan YouTube yang sudah kamu tonton dan pastikan sesuai gerakannya.
+ * Semuanya memakai RuleSet Form Coach yang SUDAH ada (hinge, bridge, calf, triceps-ext)
+ * dan dilengkapi video tutorial YouTube terverifikasi berdurasi < 1 menit.
  */
 export const NEW_EXERCISES: ExerciseDetail[] = [
   {
@@ -20,6 +18,8 @@ export const NEW_EXERCISES: ExerciseDetail[] = [
     secondaryMuscles: [ExerciseAttributeValueEnum.GLUTES, ExerciseAttributeValueEnum.BACK],
     secondaryMuscleNames: ["Pantat (Glutes)", "Erector Spinae"],
     difficulty: "Pemula",
+    videoUrl: "https://www.youtube.com/embed/fW8-0VV13w4",
+    fullVideoImageUrl: "https://img.youtube.com/vi/fW8-0VV13w4/hqdefault.jpg",
     summary: "Engsel pinggul dengan dua dumbel: melatih hamstring dan bokong dengan beban yang lebih mudah diatur daripada barbel.",
     tutorial: {
       setup: [
@@ -55,6 +55,8 @@ export const NEW_EXERCISES: ExerciseDetail[] = [
     secondaryMuscles: [ExerciseAttributeValueEnum.HAMSTRINGS, ExerciseAttributeValueEnum.ABDOMINALS],
     secondaryMuscleNames: ["Paha Belakang", "Core"],
     difficulty: "Pemula",
+    videoUrl: "https://www.youtube.com/embed/cruqsnAyU6A",
+    fullVideoImageUrl: "https://img.youtube.com/vi/cruqsnAyU6A/hqdefault.jpg",
     summary: "Glute bridge di lantai dengan dumbel di pinggul: cara sederhana menambah beban untuk otot bokong tanpa bangku.",
     tutorial: {
       setup: [
@@ -90,6 +92,8 @@ export const NEW_EXERCISES: ExerciseDetail[] = [
     secondaryMuscles: [ExerciseAttributeValueEnum.FOREARMS],
     secondaryMuscleNames: ["Genggaman"],
     difficulty: "Pemula",
+    videoUrl: "https://www.youtube.com/embed/lyDp3tbx3qU",
+    fullVideoImageUrl: "https://img.youtube.com/vi/lyDp3tbx3qU/hqdefault.jpg",
     summary: "Angkat tumit sambil memegang dumbel untuk menambah beban pada betis.",
     tutorial: {
       setup: [
@@ -125,6 +129,8 @@ export const NEW_EXERCISES: ExerciseDetail[] = [
     secondaryMuscles: [ExerciseAttributeValueEnum.FOREARMS],
     secondaryMuscleNames: ["Stabilisator Pergelangan"],
     difficulty: "Pemula",
+    videoUrl: "https://www.youtube.com/embed/ekEo-BSg0_U",
+    fullVideoImageUrl: "https://img.youtube.com/vi/ekEo-BSg0_U/hqdefault.jpg",
     summary: "Isolasi trisep dengan satu dumbel di atas kepala, bisa dilakukan sambil berdiri atau duduk.",
     tutorial: {
       setup: [

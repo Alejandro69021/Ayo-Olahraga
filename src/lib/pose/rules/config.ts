@@ -5,6 +5,7 @@ import {
   RepContext,
   CheckResult,
 } from "./types";
+import { EXPANDED_EXERCISES } from "../../../data/expanded-exercises";
 import {
   angleAt2D,
   angleFromVertical2D,
@@ -2665,7 +2666,7 @@ export const GROUND_TO_OVERHEAD_RULESET: RuleSet = {
 /**
  * Daftar seluruh RuleSet aktif untuk Form Coach
  */
-export const ALL_RULESETS: RuleSet[] = [
+const BASE_RULESETS: RuleSet[] = [
   SQUAT_RULESET,
   PUSHUP_RULESET,
   PLANK_RULESET,
@@ -2691,6 +2692,32 @@ export const ALL_RULESETS: RuleSet[] = [
   SQUAT_OVERHEAD_RULESET,
   GROUND_TO_OVERHEAD_RULESET,
 ];
+
+// Daftarkan setiap gerakan dari EXPANDED_EXERCISES (108 gerakan) ke RuleSet spesifiknya
+// secara eksplisit agar tidak ada gerakan yang gagal cocok atau jatuh ke fallback Squat.
+const expandedIdsByRuleSet = new Map<string, string[]>();
+for (const ex of EXPANDED_EXERCISES) {
+  const rsId = ex.formCoach?.ruleSetId;
+  if (!rsId) continue;
+  const list = expandedIdsByRuleSet.get(rsId) ?? [];
+  list.push(ex.id);
+  expandedIdsByRuleSet.set(rsId, list);
+}
+
+for (const rs of BASE_RULESETS) {
+  const extras = expandedIdsByRuleSet.get(rs.id);
+  if (extras && extras.length > 0) {
+    const existing = new Set(rs.exerciseIds);
+    for (const id of extras) {
+      if (!existing.has(id)) {
+        rs.exerciseIds.push(id);
+        existing.add(id);
+      }
+    }
+  }
+}
+
+export const ALL_RULESETS: RuleSet[] = BASE_RULESETS;
 
 /**
  * Menemukan RuleSet yang sesuai dengan ID latihan yang dipilih.

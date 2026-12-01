@@ -29,7 +29,7 @@ export const NutritionNote: React.FC<NutritionNoteProps> = ({ goal }) => {
   return (
     <section
       aria-labelledby="nutrition-note-heading"
-      className="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 sm:p-5 space-y-3"
+      className="bg-[#111113] border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-3">
         <div className="flex items-center gap-2">

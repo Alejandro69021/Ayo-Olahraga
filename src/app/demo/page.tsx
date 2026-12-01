@@ -11,7 +11,7 @@ import {
   HardDrive,
   Play,
   ShieldCheck,
-  Sparkles,
+  SlidersHorizontal,
   Wifi,
   WifiOff,
 } from "lucide-react";
@@ -114,7 +114,7 @@ export default function DemoPublicModePage() {
   return (
     <div className="min-h-screen bg-[#080808] text-zinc-100 selection:bg-[#DFFF00] selection:text-black">
       {/* Top Bar */}
-      <header className="sticky top-0 z-40 border-b border-zinc-900 bg-[#080808]/95 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#09090B]/95">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
@@ -177,7 +177,7 @@ export default function DemoPublicModePage() {
         <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="rounded-2xl border border-zinc-800 bg-[#101114] p-5 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-mono uppercase text-zinc-500">BUKTI OFFLINE PWA</span>
+              <span className="text-[11px] font-mono uppercase text-zinc-500">MODE TANPA INTERNET</span>
               {isOnline ? (
                 <Wifi className="w-4 h-4 text-emerald-400" />
               ) : (
@@ -365,7 +365,7 @@ export default function DemoPublicModePage() {
               href="/program/new"
               className="inline-flex items-center gap-2 px-5 h-12 rounded-2xl bg-[#080808] hover:bg-zinc-900 text-[#DFFF00] font-metric font-black uppercase text-sm tracking-wide transition-colors"
             >
-              <Sparkles className="w-4 h-4" />
+              <SlidersHorizontal className="w-4 h-4" />
               <span>Buka Wizard 7 Langkah</span>
             </Link>
             {activePlan && (

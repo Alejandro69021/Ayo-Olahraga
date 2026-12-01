@@ -8,7 +8,7 @@ import {
   ArrowRight,
   Check,
   ShieldAlert,
-  Sparkles,
+  SlidersHorizontal,
 } from "lucide-react";
 import {
   ALL_MUSCLES,
@@ -211,18 +211,18 @@ export const ProfileWizard: React.FC = () => {
   const progressPct = Math.round((step / TOTAL_STEPS) * 100);
 
   return (
-    <div className="w-full max-w-lg mx-auto bg-[#0E1015] border border-zinc-800 rounded-2xl p-4 sm:p-6 shadow-2xl space-y-5">
+    <div className="w-full max-w-lg mx-auto bg-[#111113] border border-white/[0.08] rounded-2xl p-5 sm:p-6 space-y-5">
       {/* Progress Bar & Step Counter */}
       <nav aria-label="Progres Penyusunan Program" className="space-y-2">
         <div className="flex items-center justify-between text-xs font-metric uppercase tracking-wider">
-          <span className="text-lime-400 font-bold" aria-current="step">
+          <span className="text-[#DFFF00] font-bold" aria-current="step">
             Langkah {step} dari {TOTAL_STEPS}
           </span>
           <span className="text-zinc-400">{STEP_TITLES[step]}</span>
         </div>
         <div className="w-full h-1.5 rounded-full bg-zinc-800 overflow-hidden">
           <div
-            className="h-full bg-lime-400 transition-all duration-200"
+            className="h-full bg-[#DFFF00] transition-all duration-200"
             style={{ width: `${progressPct}%` }}
           />
         </div>
@@ -247,7 +247,7 @@ export const ProfileWizard: React.FC = () => {
               htmlFor="adult-confirm"
               className={`flex items-center gap-3 p-4 rounded-xl border min-h-[52px] cursor-pointer transition-colors ${
                 adultConfirmed
-                  ? "bg-lime-400/10 border-lime-400 text-white"
+                  ? "bg-[#DFFF00]/10 border-[#DFFF00] text-white"
                   : "bg-zinc-900/80 border-zinc-700 text-zinc-200 hover:border-zinc-500"
               }`}
             >
@@ -263,7 +263,7 @@ export const ProfileWizard: React.FC = () => {
                   setAdultConfirmed(e.target.checked);
                   if (e.target.checked) setErrorMsg("");
                 }}
-                className="w-5 h-5 accent-lime-400 shrink-0 cursor-pointer"
+                className="w-5 h-5 accent-[#DFFF00] shrink-0 cursor-pointer"
               />
               <span className="text-sm font-semibold">
                 Saya berusia 18 tahun atau lebih
@@ -289,7 +289,7 @@ export const ProfileWizard: React.FC = () => {
                   htmlFor={`goal-${g}`}
                   className={`flex items-center gap-3 p-3.5 rounded-xl border min-h-[52px] cursor-pointer transition-colors ${
                     goal === g
-                      ? "bg-lime-400/10 border-lime-400 text-white"
+                      ? "bg-[#DFFF00]/10 border-[#DFFF00] text-white"
                       : "bg-zinc-900/70 border-zinc-800 text-zinc-300 hover:border-zinc-600"
                   }`}
                 >
@@ -300,7 +300,7 @@ export const ProfileWizard: React.FC = () => {
                     value={g}
                     checked={goal === g}
                     onChange={() => setGoal(g)}
-                    className="w-4 h-4 accent-lime-400 shrink-0 cursor-pointer"
+                    className="w-4 h-4 accent-[#DFFF00] shrink-0 cursor-pointer"
                   />
                   <span className="text-sm font-semibold">{GOAL_LABEL_ID[g]}</span>
                 </label>
@@ -331,7 +331,7 @@ export const ProfileWizard: React.FC = () => {
                     htmlFor={`level-${lv}`}
                     className={`flex items-center justify-center gap-1.5 px-2 py-3 rounded-xl border min-h-[48px] text-xs font-bold cursor-pointer transition-colors ${
                       level === lv
-                        ? "bg-lime-400/15 border-lime-400 text-lime-300"
+                        ? "bg-[#DFFF00]/15 border-[#DFFF00] text-lime-300"
                         : "bg-zinc-900/70 border-zinc-800 text-zinc-300 hover:border-zinc-600"
                     }`}
                   >
@@ -342,7 +342,7 @@ export const ProfileWizard: React.FC = () => {
                       value={lv}
                       checked={level === lv}
                       onChange={() => setLevel(lv)}
-                      className="w-3.5 h-3.5 accent-lime-400 cursor-pointer"
+                      className="w-3.5 h-3.5 accent-[#DFFF00] cursor-pointer"
                     />
                     <span>{lv}</span>
                   </label>
@@ -361,7 +361,7 @@ export const ProfileWizard: React.FC = () => {
                     htmlFor={`days-${d}`}
                     className={`flex flex-col items-center justify-center py-2.5 rounded-xl border min-h-[48px] text-xs font-bold cursor-pointer transition-colors ${
                       daysPerWeek === d
-                        ? "bg-lime-400/15 border-lime-400 text-lime-300"
+                        ? "bg-[#DFFF00]/15 border-[#DFFF00] text-lime-300"
                         : "bg-zinc-900/70 border-zinc-800 text-zinc-300 hover:border-zinc-600"
                     }`}
                   >
@@ -391,7 +391,7 @@ export const ProfileWizard: React.FC = () => {
                     htmlFor={`dur-${m}`}
                     className={`flex flex-col items-center justify-center py-2.5 rounded-xl border min-h-[48px] text-xs font-bold cursor-pointer transition-colors ${
                       sessionMinutes === m
-                        ? "bg-lime-400/15 border-lime-400 text-lime-300"
+                        ? "bg-[#DFFF00]/15 border-[#DFFF00] text-lime-300"
                         : "bg-zinc-900/70 border-zinc-800 text-zinc-300 hover:border-zinc-600"
                     }`}
                   >
@@ -434,7 +434,7 @@ export const ProfileWizard: React.FC = () => {
                     htmlFor={`eq-${eq.id}`}
                     className={`flex items-center justify-between gap-3 p-3.5 rounded-xl border min-h-[52px] cursor-pointer transition-colors ${
                       checked
-                        ? "bg-lime-400/10 border-lime-400 text-white"
+                        ? "bg-[#DFFF00]/10 border-[#DFFF00] text-white"
                         : "bg-zinc-900/70 border-zinc-800 text-zinc-300 hover:border-zinc-600"
                     }`}
                   >
@@ -447,7 +447,7 @@ export const ProfileWizard: React.FC = () => {
                         value={eq.id}
                         checked={checked}
                         onChange={() => toggleEquipment(eq.id)}
-                        className="w-4 h-4 accent-lime-400 shrink-0 cursor-pointer"
+                        className="w-4 h-4 accent-[#DFFF00] shrink-0 cursor-pointer"
                       />
                       <div>
                         <div className="text-sm font-semibold">{eq.label}</div>
@@ -488,7 +488,7 @@ export const ProfileWizard: React.FC = () => {
                       disabled
                         ? "bg-zinc-900/30 border-zinc-800/50 text-zinc-500 cursor-not-allowed opacity-60"
                         : checked
-                        ? "bg-lime-400/10 border-lime-400 text-white cursor-pointer"
+                        ? "bg-[#DFFF00]/10 border-[#DFFF00] text-white cursor-pointer"
                         : "bg-zinc-900/70 border-zinc-800 text-zinc-300 hover:border-zinc-600 cursor-pointer"
                     }`}
                   >
@@ -500,7 +500,7 @@ export const ProfileWizard: React.FC = () => {
                       checked={checked}
                       disabled={disabled}
                       onChange={() => togglePriorityMuscle(muscle)}
-                      className="w-4 h-4 accent-lime-400 shrink-0 cursor-pointer disabled:cursor-not-allowed"
+                      className="w-4 h-4 accent-[#DFFF00] shrink-0 cursor-pointer disabled:cursor-not-allowed"
                     />
                     <span className="text-xs font-semibold truncate">
                       {MUSCLE_LABEL_ID[muscle]}
@@ -663,7 +663,7 @@ export const ProfileWizard: React.FC = () => {
           {step < TOTAL_STEPS ? (
             <button
               type="submit"
-              className="px-6 py-3 rounded-xl bg-lime-400 hover:bg-lime-300 text-black font-metric font-extrabold text-sm uppercase tracking-wider flex items-center gap-1.5 min-h-[48px] transition-colors ml-auto"
+              className="px-6 py-3 rounded-xl bg-[#DFFF00] hover:bg-lime-300 text-black font-metric font-extrabold text-sm uppercase tracking-wider flex items-center gap-1.5 min-h-[48px] transition-colors ml-auto"
             >
               <span>Lanjut</span>
               <ArrowRight className="w-4 h-4 stroke-[2.5]" />
@@ -672,9 +672,9 @@ export const ProfileWizard: React.FC = () => {
             <button
               type="submit"
               disabled={isSaving}
-              className="px-6 py-3 rounded-xl bg-lime-400 hover:bg-lime-300 disabled:opacity-60 text-black font-metric font-extrabold text-sm uppercase tracking-wider flex items-center gap-1.5 min-h-[48px] transition-colors ml-auto"
+              className="px-6 py-3 rounded-xl bg-[#DFFF00] hover:bg-lime-300 disabled:opacity-60 text-black font-metric font-extrabold text-sm uppercase tracking-wider flex items-center gap-1.5 min-h-[48px] transition-colors ml-auto"
             >
-              <Sparkles className="w-4 h-4 stroke-[2.5]" />
+              <SlidersHorizontal className="w-4 h-4 stroke-[2.5]" />
               <span>{isSaving ? "Menyimpan..." : "Buat program"}</span>
               {!isSaving && <Check className="w-4 h-4 stroke-[3]" />}
             </button>

@@ -116,7 +116,7 @@ export default function CoachDevPage() {
                     onClick={() => handleSelectExercise(ex.id)}
                     className={`text-left p-3 rounded-xl border transition-all ${
                       isSelected
-                        ? "bg-lime-400/10 border-lime-400/50 text-white shadow-lg shadow-lime-400/10"
+                        ? "bg-[#DFFF00]/10 border-[#DFFF00]/50 text-white"
                         : "bg-zinc-900/60 border-zinc-800 text-zinc-400 hover:text-white hover:bg-zinc-900"
                     }`}
                   >

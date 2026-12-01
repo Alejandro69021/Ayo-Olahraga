@@ -41,7 +41,7 @@ interface MealPreset {
 }
 
 interface BackupBundleV1 {
-  app: "ayo-olahraga";
+  app: "ayo-olahraga" | "gerak" | "pakat";
   version: 1;
   exportedAt: number;
   sessions: WorkoutSessionPayload[];
@@ -107,7 +107,7 @@ export const FitnessTools: React.FC = () => {
         listPlans(),
       ]);
       const payload: BackupBundleV1 = {
-        app: "ayo-olahraga",
+        app: "pakat",
         version: 1,
         exportedAt: Date.now(),
         sessions: allSessions,
@@ -121,7 +121,7 @@ export const FitnessTools: React.FC = () => {
       const a = document.createElement("a");
       const dateStr = new Date().toISOString().slice(0, 10);
       a.href = url;
-      a.download = `ayo-olahraga-backup-${dateStr}.json`;
+      a.download = `pakat-backup-${dateStr}.json`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -143,10 +143,31 @@ export const FitnessTools: React.FC = () => {
     e.target.value = "";
     if (!file) return;
 
+    const MAX_BACKUP_BYTES = 5 * 1024 * 1024; // 5 MB client-side DoS guard
+    const ALLOWED_APPS = new Set(["pakat", "gerak", "ayo-olahraga"]);
+    const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
     try {
+      if (file.size > MAX_BACKUP_BYTES) {
+        setStatusNotice({
+          type: "err",
+          text: "Ukuran file backup melebihi batas aman 5 MB.",
+        });
+        return;
+      }
+
       const raw = await file.text();
-      const parsed = JSON.parse(raw) as Partial<BackupBundleV1>;
-      if (!parsed || typeof parsed !== "object") {
+      // Strip prototype-pollution keys during JSON deserialization
+      const parsed = JSON.parse(raw, (key, value) =>
+        FORBIDDEN_KEYS.has(key) ? undefined : value
+      ) as Partial<BackupBundleV1>;
+
+      if (
+        !parsed ||
+        typeof parsed !== "object" ||
+        Array.isArray(parsed) ||
+        (parsed.app !== undefined && !ALLOWED_APPS.has(String(parsed.app)))
+      ) {
         throw new Error("Format file tidak valid.");
       }
 
@@ -154,21 +175,35 @@ export const FitnessTools: React.FC = () => {
       let importedPlans = 0;
 
       if (Array.isArray(parsed.sessions)) {
-        for (const s of parsed.sessions) {
-          if (s && typeof s.id === "string" && Array.isArray(s.exercises)) {
+        for (const s of parsed.sessions.slice(0, 1000)) {
+          if (
+            s &&
+            typeof s === "object" &&
+            typeof s.id === "string" &&
+            s.id.length > 0 &&
+            s.id.length <= 128 &&
+            Array.isArray(s.exercises)
+          ) {
             await saveWorkoutSessionOffline(s);
             importedSessions++;
           }
         }
       }
 
-      if (parsed.profile && typeof parsed.profile === "object") {
+      if (parsed.profile && typeof parsed.profile === "object" && !Array.isArray(parsed.profile)) {
         await saveProfile(parsed.profile as UserProfile);
       }
 
       if (Array.isArray(parsed.plans)) {
-        for (const p of parsed.plans) {
-          if (p && typeof p.id === "string" && Array.isArray(p.weeks)) {
+        for (const p of parsed.plans.slice(0, 50)) {
+          if (
+            p &&
+            typeof p === "object" &&
+            typeof p.id === "string" &&
+            p.id.length > 0 &&
+            p.id.length <= 128 &&
+            Array.isArray(p.weeks)
+          ) {
             await savePlan(p);
             importedPlans++;
           }
@@ -183,7 +218,7 @@ export const FitnessTools: React.FC = () => {
     } catch {
       setStatusNotice({
         type: "err",
-        text: "File JSON tidak dikenali. Pastikan menggunakan file backup resmi Ayo-Olahraga.",
+        text: "File JSON tidak dikenali. Pastikan menggunakan file backup resmi PAKAT.",
       });
     }
   };
@@ -230,30 +265,30 @@ export const FitnessTools: React.FC = () => {
   const totalMealProtein = loggedMeals.reduce((acc, m) => acc + m.protein, 0);
 
   return (
-    <div className="w-full bg-[#0c0e14] border border-gray-800 rounded-3xl p-5 sm:p-6 shadow-xl space-y-6">
+    <div className="w-full bg-[#111113] border border-white/[0.08] rounded-3xl p-5 sm:p-6 space-y-6">
       {/* Header & Tabs */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-gray-800 pb-4">
-        <div>
+      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 border-b border-white/[0.08] pb-4">
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-orange-500 animate-pulse" />
+            <span className="w-2 h-2 rounded-full bg-[#DFFF00] shrink-0" />
             <h3 className="text-lg font-black text-white tracking-tight">
               Alat Kebugaran, Nutrisi &amp; Data Lokal
             </h3>
           </div>
-          <p className="text-xs text-gray-400 mt-0.5">
+          <p className="text-xs text-zinc-400 mt-0.5">
             Kalkulator BMI, estimasi TDEE makro, kalori makanan Indonesia, serta riwayat &amp; backup offline.
           </p>
         </div>
 
-        {/* Tab Switcher */}
-        <div className="flex flex-wrap items-center gap-1 bg-gray-900 p-1 rounded-xl border border-gray-800 text-xs font-bold">
+        {/* Tab Switcher — proporsional tanpa overflow */}
+        <div className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex sm:items-center gap-1 bg-[#18181B] p-1 rounded-xl border border-white/[0.08] text-xs font-bold shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab("bmi")}
-            className={`px-3 py-2 rounded-lg transition-all min-h-[38px] ${
+            className={`px-3.5 py-2 rounded-lg transition-colors min-h-[38px] inline-flex items-center justify-center whitespace-nowrap ${
               activeTab === "bmi"
-                ? "bg-orange-500 text-black shadow-md shadow-orange-500/20"
-                : "text-gray-400 hover:text-white"
+                ? "bg-[#DFFF00] text-black"
+                : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
             }`}
           >
             BMI
@@ -261,21 +296,21 @@ export const FitnessTools: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveTab("tdee")}
-            className={`px-3 py-2 rounded-lg transition-all min-h-[38px] ${
+            className={`px-3.5 py-2 rounded-lg transition-colors min-h-[38px] inline-flex items-center justify-center whitespace-nowrap ${
               activeTab === "tdee"
-                ? "bg-orange-500 text-black shadow-md shadow-orange-500/20"
-                : "text-gray-400 hover:text-white"
+                ? "bg-[#DFFF00] text-black"
+                : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
             }`}
           >
-            TDEE &amp; Kalori
+            TDEE &amp; Makro
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("indo-meals")}
-            className={`px-3 py-2 rounded-lg transition-all min-h-[38px] ${
+            className={`px-3.5 py-2 rounded-lg transition-colors min-h-[38px] inline-flex items-center justify-center whitespace-nowrap ${
               activeTab === "indo-meals"
-                ? "bg-orange-500 text-black shadow-md shadow-orange-500/20"
-                : "text-gray-400 hover:text-white"
+                ? "bg-[#DFFF00] text-black"
+                : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
             }`}
           >
             Makanan Lokal
@@ -283,96 +318,146 @@ export const FitnessTools: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveTab("history-backup")}
-            className={`px-3 py-2 rounded-lg transition-all inline-flex items-center gap-1.5 min-h-[38px] ${
+            className={`px-3.5 py-2 rounded-lg transition-colors min-h-[38px] inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
               activeTab === "history-backup"
-                ? "bg-lime-400 text-black shadow-md shadow-lime-400/20"
-                : "text-gray-400 hover:text-white"
+                ? "bg-[#DFFF00] text-black"
+                : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
             }`}
           >
-            <History className="w-3.5 h-3.5" />
-            <span>Riwayat &amp; Backup</span>
+            <History className="w-3.5 h-3.5 shrink-0" />
+            <span>Riwayat</span>
           </button>
         </div>
       </div>
 
       {/* TAB 1: BMI CALCULATOR */}
-      {activeTab === "bmi" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 animate-in fade-in duration-150">
-          <div className="space-y-4">
-            <div>
-              <label className="text-xs font-bold text-gray-300 block mb-1.5">
-                Tinggi Badan (cm)
-              </label>
-              <div className="flex items-center gap-3">
-                <input
-                  type="range"
-                  min="130"
-                  max="210"
-                  value={heightCm}
-                  onChange={(e) => setHeightCm(Number(e.target.value))}
-                  className="flex-1 accent-orange-500 cursor-pointer"
-                />
-                <span className="w-16 font-mono font-bold text-sm text-right text-white">
-                  {heightCm} cm
+      {activeTab === "bmi" && (() => {
+        const bmiNum = Number(bmiValue);
+        const gaugePct = Math.max(2, Math.min(98, ((bmiNum - 14) / (36 - 14)) * 100));
+        const idealMin = Math.round(18.5 * Math.pow(heightCm / 100, 2));
+        const idealMax = Math.round(24.9 * Math.pow(heightCm / 100, 2));
+        return (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 animate-in fade-in duration-150">
+          <div className="space-y-4 bg-[#18181B] border border-white/[0.08] rounded-2xl p-4 sm:p-5">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-zinc-300">Tinggi Badan</label>
+                <span className="font-metric text-xl font-black text-white tabular-nums">
+                  {heightCm} <span className="text-xs text-[#DFFF00] font-mono">CM</span>
                 </span>
+              </div>
+              <input
+                type="range"
+                min="130"
+                max="210"
+                value={heightCm}
+                onChange={(e) => setHeightCm(Number(e.target.value))}
+                className="w-full h-2 rounded-full appearance-none cursor-pointer bg-zinc-800 accent-[#DFFF00]"
+              />
+              <div className="flex justify-between text-[10px] font-mono text-zinc-500">
+                <span>130 cm</span>
+                <span>170 cm</span>
+                <span>210 cm</span>
               </div>
             </div>
 
-            <div>
-              <label className="text-xs font-bold text-gray-300 block mb-1.5">
-                Berat Badan (kg)
-              </label>
-              <div className="flex items-center gap-3">
-                <input
-                  type="range"
-                  min="40"
-                  max="150"
-                  value={weightKg}
-                  onChange={(e) => setWeightKg(Number(e.target.value))}
-                  className="flex-1 accent-orange-500 cursor-pointer"
-                />
-                <span className="w-16 font-mono font-bold text-sm text-right text-white">
-                  {weightKg} kg
+            <div className="space-y-2 pt-2 border-t border-white/[0.06]">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-zinc-300">Berat Badan</label>
+                <span className="font-metric text-xl font-black text-white tabular-nums">
+                  {weightKg} <span className="text-xs text-[#DFFF00] font-mono">KG</span>
                 </span>
+              </div>
+              <input
+                type="range"
+                min="40"
+                max="150"
+                value={weightKg}
+                onChange={(e) => setWeightKg(Number(e.target.value))}
+                className="w-full h-2 rounded-full appearance-none cursor-pointer bg-zinc-800 accent-[#DFFF00]"
+              />
+              <div className="flex justify-between text-[10px] font-mono text-zinc-500">
+                <span>40 kg</span>
+                <span>95 kg</span>
+                <span>150 kg</span>
               </div>
             </div>
           </div>
 
-          <div className="p-5 rounded-2xl bg-gray-900/60 border border-gray-800 flex flex-col justify-center text-center sm:text-left">
-            <span className="text-[10px] uppercase font-bold text-gray-400 tracking-wider">
-              Skor Indeks Massa Tubuh (BMI)
-            </span>
-            <div className="text-4xl font-black text-white font-mono mt-1 mb-2">
-              {bmiValue}
+          <div className="p-5 rounded-2xl bg-[#18181B] border border-white/[0.08] flex flex-col justify-between gap-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="text-[10px] font-mono uppercase font-bold text-zinc-400 tracking-wider">
+                  Skor BMI
+                </span>
+                <div className="font-metric text-5xl font-black text-white tabular-nums leading-none mt-1">
+                  {bmiValue}
+                </div>
+              </div>
+              <div className="text-right">
+                <span className={`inline-block px-2.5 py-1 rounded-lg bg-[#111113] border border-white/10 text-xs font-bold ${bmiCategory.color}`}>
+                  {bmiCategory.label}
+                </span>
+                <div className="text-[11px] font-mono text-zinc-400 mt-1.5 tabular-nums">
+                  Ideal: {idealMin}–{idealMax} kg
+                </div>
+              </div>
             </div>
-            <div className={`text-sm font-bold ${bmiCategory.color}`}>
-              {bmiCategory.label}
+
+            {/* BMI Spectrum Gauge */}
+            <div className="space-y-1.5">
+              <div className="relative h-2.5 rounded-full overflow-hidden grid grid-cols-4 gap-0.5 bg-[#111113]">
+                <div className="bg-sky-400/75" />
+                <div className="bg-emerald-400/85" />
+                <div className="bg-amber-400/80" />
+                <div className="bg-rose-500/80" />
+                <span
+                  className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-[#DFFF00] border-2 border-[#09090B] transition-all duration-150"
+                  style={{ left: `${gaugePct}%` }}
+                />
+              </div>
+              <div className="grid grid-cols-4 text-[10px] font-mono text-zinc-500 text-center">
+                <span>&lt;18.5</span>
+                <span>18.5–24.9</span>
+                <span>25–29.9</span>
+                <span>30+</span>
+              </div>
             </div>
-            <p className="text-xs text-gray-400 mt-1 leading-relaxed">
+
+            <p className="text-xs text-zinc-400 leading-relaxed">
               {bmiCategory.desc}
             </p>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* TAB 2: TDEE & MACROS */}
-      {activeTab === "tdee" && (
-        <div className="space-y-6 animate-in fade-in duration-150">
+      {activeTab === "tdee" && (() => {
+        const pCal = proteinGrams * 4;
+        const cCal = carbsGrams * 4;
+        const fCal = fatGrams * 9;
+        const totalMacroCal = Math.max(1, pCal + cCal + fCal);
+        const pPct = Math.round((pCal / totalMacroCal) * 100);
+        const cPct = Math.round((cCal / totalMacroCal) * 100);
+        const fPct = Math.max(0, 100 - pPct - cPct);
+        return (
+        <div className="space-y-5 animate-in fade-in duration-150">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
-              <label className="text-[11px] font-bold text-gray-400 block mb-1">Gender</label>
-              <div className="grid grid-cols-2 gap-1 bg-gray-900 p-1 rounded-xl border border-gray-800 text-xs font-bold">
+              <label className="text-[11px] font-semibold text-zinc-400 block mb-1.5">Gender</label>
+              <div className="grid grid-cols-2 gap-1 bg-[#18181B] p-1 rounded-xl border border-white/[0.08] text-xs font-bold">
                 <button
                   type="button"
                   onClick={() => setGender("male")}
-                  className={`py-1.5 rounded-lg ${gender === "male" ? "bg-orange-500 text-black" : "text-gray-400"}`}
+                  className={`py-1.5 rounded-lg transition-colors ${gender === "male" ? "bg-[#DFFF00] text-black" : "text-zinc-400 hover:text-white"}`}
                 >
                   Pria
                 </button>
                 <button
                   type="button"
                   onClick={() => setGender("female")}
-                  className={`py-1.5 rounded-lg ${gender === "female" ? "bg-orange-500 text-black" : "text-gray-400"}`}
+                  className={`py-1.5 rounded-lg transition-colors ${gender === "female" ? "bg-[#DFFF00] text-black" : "text-zinc-400 hover:text-white"}`}
                 >
                   Wanita
                 </button>
@@ -380,23 +465,23 @@ export const FitnessTools: React.FC = () => {
             </div>
 
             <div>
-              <label className="text-[11px] font-bold text-gray-400 block mb-1">Usia (Tahun)</label>
+              <label className="text-[11px] font-semibold text-zinc-400 block mb-1.5">Usia</label>
               <input
                 type="number"
                 value={age}
                 onChange={(e) => setAge(Number(e.target.value))}
-                className="w-full bg-gray-900 border border-gray-800 rounded-xl px-3 py-2 text-xs font-mono font-bold text-white focus:outline-none focus:border-orange-500"
+                className="w-full bg-[#18181B] border border-white/[0.08] rounded-xl px-3 py-2 text-xs font-mono font-bold text-white tabular-nums focus:outline-none focus:border-[#DFFF00]"
               />
             </div>
 
             <div>
-              <label className="text-[11px] font-bold text-gray-400 block mb-1">Aktivitas Mingguan</label>
+              <label className="text-[11px] font-semibold text-zinc-400 block mb-1.5">Aktivitas Mingguan</label>
               <select
                 value={activity}
                 onChange={(e) => setActivity(Number(e.target.value))}
-                className="w-full bg-gray-900 border border-gray-800 rounded-xl px-2.5 py-2 text-xs font-medium text-white focus:outline-none focus:border-orange-500"
+                className="w-full bg-[#18181B] border border-white/[0.08] rounded-xl px-2.5 py-2 text-xs font-medium text-white focus:outline-none focus:border-[#DFFF00]"
               >
-                <option value={1.2}>Jarang Latihan (Sedentary)</option>
+                <option value={1.2}>Jarang Latihan</option>
                 <option value={1.375}>Latihan 1-3x / minggu</option>
                 <option value={1.55}>Latihan 3-5x / minggu</option>
                 <option value={1.725}>Latihan 6-7x / minggu</option>
@@ -404,70 +489,86 @@ export const FitnessTools: React.FC = () => {
             </div>
 
             <div>
-              <label className="text-[11px] font-bold text-gray-400 block mb-1">Target Tubuh</label>
+              <label className="text-[11px] font-semibold text-zinc-400 block mb-1.5">Target Tubuh</label>
               <select
                 value={goal}
                 onChange={(e) => setGoal(e.target.value as any)}
-                className="w-full bg-gray-900 border border-gray-800 rounded-xl px-2.5 py-2 text-xs font-medium text-white focus:outline-none focus:border-orange-500"
+                className="w-full bg-[#18181B] border border-white/[0.08] rounded-xl px-2.5 py-2 text-xs font-medium text-white focus:outline-none focus:border-[#DFFF00]"
               >
-                <option value="cut">Fat Loss (Defisit)</option>
+                <option value="cut">Fat Loss · Defisit</option>
                 <option value="maintain">Maintenance</option>
-                <option value="bulk">Otot / Bulking (Surplus)</option>
+                <option value="bulk">Bulking · Surplus</option>
               </select>
+            </div>
+          </div>
+
+          {/* Stacked Macro Proportion Bar */}
+          <div className="p-4 rounded-2xl bg-[#18181B] border border-white/[0.08] space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-mono uppercase text-zinc-400 font-bold">Proporsi Makro Harian</span>
+              <span className="font-mono text-zinc-300 tabular-nums">
+                P {pPct}% · K {cPct}% · L {fPct}%
+              </span>
+            </div>
+            <div className="h-2.5 w-full rounded-full overflow-hidden flex gap-0.5 bg-[#111113]">
+              <div className="bg-[#DFFF00] h-full" style={{ width: `${pPct}%` }} />
+              <div className="bg-zinc-400 h-full" style={{ width: `${cPct}%` }} />
+              <div className="bg-zinc-600 h-full" style={{ width: `${fPct}%` }} />
             </div>
           </div>
 
           {/* Results Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="p-4 rounded-2xl bg-orange-500/10 border border-orange-500/30">
-              <span className="text-[10px] uppercase font-bold text-orange-400 tracking-wider">
+            <div className="p-4 rounded-2xl bg-[#18181B] border border-[#DFFF00]/40">
+              <span className="text-[10px] font-mono uppercase font-bold text-[#DFFF00] tracking-wider">
                 Target Harian
               </span>
-              <div className="text-2xl font-black text-white font-mono mt-1">
-                {targetCalories.toLocaleString()} <span className="text-xs text-gray-400 font-sans">kkal</span>
+              <div className="font-metric text-3xl font-black text-white tabular-nums mt-1">
+                {targetCalories.toLocaleString("id-ID")} <span className="text-xs text-zinc-400 font-mono">KKAL</span>
               </div>
-              <span className="text-[10px] text-gray-400">Maintenance: {tdee} kkal</span>
+              <span className="text-[11px] font-mono text-zinc-400 tabular-nums">TDEE: {tdee} kkal</span>
             </div>
 
-            <div className="p-4 rounded-2xl bg-gray-900/60 border border-gray-800">
-              <span className="text-[10px] uppercase font-bold text-emerald-400 tracking-wider">
-                Protein
+            <div className="p-4 rounded-2xl bg-[#18181B] border border-white/[0.08]">
+              <span className="text-[10px] font-mono uppercase font-bold text-zinc-400 tracking-wider">
+                Protein · {pPct}%
               </span>
-              <div className="text-2xl font-black text-white font-mono mt-1">
-                {proteinGrams} <span className="text-xs text-gray-400 font-sans">gram</span>
+              <div className="font-metric text-3xl font-black text-white tabular-nums mt-1">
+                {proteinGrams} <span className="text-xs text-[#DFFF00] font-mono">GR</span>
               </div>
-              <span className="text-[10px] text-gray-400">{(proteinGrams * 4)} kkal (pemulihan)</span>
+              <span className="text-[11px] font-mono text-zinc-400 tabular-nums">{pCal} kkal</span>
             </div>
 
-            <div className="p-4 rounded-2xl bg-gray-900/60 border border-gray-800">
-              <span className="text-[10px] uppercase font-bold text-blue-400 tracking-wider">
-                Karbohidrat
+            <div className="p-4 rounded-2xl bg-[#18181B] border border-white/[0.08]">
+              <span className="text-[10px] font-mono uppercase font-bold text-zinc-400 tracking-wider">
+                Karbohidrat · {cPct}%
               </span>
-              <div className="text-2xl font-black text-white font-mono mt-1">
-                {carbsGrams} <span className="text-xs text-gray-400 font-sans">gram</span>
+              <div className="font-metric text-3xl font-black text-white tabular-nums mt-1">
+                {carbsGrams} <span className="text-xs text-zinc-300 font-mono">GR</span>
               </div>
-              <span className="text-[10px] text-gray-400">{(carbsGrams * 4)} kkal (bahan bakar)</span>
+              <span className="text-[11px] font-mono text-zinc-400 tabular-nums">{cCal} kkal</span>
             </div>
 
-            <div className="p-4 rounded-2xl bg-gray-900/60 border border-gray-800">
-              <span className="text-[10px] uppercase font-bold text-amber-400 tracking-wider">
-                Lemak Sehat
+            <div className="p-4 rounded-2xl bg-[#18181B] border border-white/[0.08]">
+              <span className="text-[10px] font-mono uppercase font-bold text-zinc-400 tracking-wider">
+                Lemak · {fPct}%
               </span>
-              <div className="text-2xl font-black text-white font-mono mt-1">
-                {fatGrams} <span className="text-xs text-gray-400 font-sans">gram</span>
+              <div className="font-metric text-3xl font-black text-white tabular-nums mt-1">
+                {fatGrams} <span className="text-xs text-zinc-400 font-mono">GR</span>
               </div>
-              <span className="text-[10px] text-gray-400">{(fatGrams * 9)} kkal (hormon)</span>
+              <span className="text-[11px] font-mono text-zinc-400 tabular-nums">{fCal} kkal</span>
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* TAB 3: INDONESIAN MEALS PRESETS */}
       {activeTab === "indo-meals" && (
         <div className="space-y-4 animate-in fade-in duration-150">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-2xl bg-gray-900/60 border border-gray-800">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-[#18181B] border border-white/[0.08]">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-500/20 flex items-center justify-center text-orange-400">
+              <div className="w-10 h-10 rounded-xl bg-[#DFFF00]/15 border border-[#DFFF00]/30 flex items-center justify-center text-[#DFFF00]">
                 <Utensils className="w-5 h-5" />
               </div>
               <div>
