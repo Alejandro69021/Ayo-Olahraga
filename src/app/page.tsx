@@ -183,7 +183,8 @@ export default function LandingPage() {
       try {
         const [plan, sessions] = await Promise.all([getActivePlan(), getAllSessionsOffline()]);
         if (!mounted) return;
-        setActivePlan(plan);
+        const validPlan = plan && Array.isArray(plan.weeks) && plan.weeks.length > 0 ? plan : null;
+        setActivePlan(validPlan);
         setSavedSessionCount(sessions.length);
       } catch {
         // Ignore offline storage read errors on first visit
@@ -264,6 +265,7 @@ export default function LandingPage() {
 
   const heroEx = HERO_EXERCISES[heroExIdx];
   const currentSplit = SPLIT_PREVIEWS[levelIdx];
+  const hasActiveProgram = Boolean(activePlan && activePlan.weeks.length > 0);
 
   return (
     <div className="min-h-screen bg-[#09090B] text-zinc-100 selection:bg-[#DFFF00] selection:text-black overflow-x-clip">
@@ -309,10 +311,10 @@ export default function LandingPage() {
               </button>
             )}
             <Link
-              href={activePlan ? "/program" : "/tracker"}
+              href={hasActiveProgram ? "/program" : "/tracker"}
               className="inline-flex items-center gap-2 px-5 h-9 rounded-full bg-[#DFFF00] hover:bg-[#EAFF4D] text-black text-xs sm:text-sm font-bold tracking-tight transition-colors whitespace-nowrap"
             >
-              <span>{activePlan ? "Lanjut Program" : "Mulai Latihan"}</span>
+              <span>{hasActiveProgram ? "Lanjut Program" : "Mulai Latihan"}</span>
             </Link>
             <button
               type="button"
@@ -376,14 +378,14 @@ export default function LandingPage() {
                   href="/tracker"
                   className="inline-flex items-center gap-2.5 px-7 h-12 rounded-full bg-[#DFFF00] hover:bg-[#EAFF4D] text-black text-sm font-extrabold tracking-tight transition-colors"
                 >
-                  <span>Buka Tracker</span>
+                  <span>{hasActiveProgram ? "Buka Tracker" : "Mulai Latihan"}</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
                 <Link
-                  href="/program/new"
+                  href={hasActiveProgram ? "/program" : "/program/new"}
                   className="inline-flex items-center gap-2 px-6 h-12 rounded-full border border-white/[0.14] hover:border-white/30 text-sm font-semibold text-white transition-colors"
                 >
-                  <span>Buat Program 5 Minggu</span>
+                  <span>{hasActiveProgram ? "Lanjut Program Aktif" : "Buat Program 5 Minggu"}</span>
                 </Link>
                 <Link
                   href="/demo"
@@ -1079,11 +1081,13 @@ export default function LandingPage() {
                   Workout Tracker
                 </Link>
               </li>
-              <li>
-                <Link href="/program" className="hover:text-[#DFFF00] transition-colors">
-                  Program 5 Minggu
-                </Link>
-              </li>
+              {hasActiveProgram && (
+                <li>
+                  <Link href="/program" className="hover:text-[#DFFF00] transition-colors">
+                    Jadwal Program Aktif
+                  </Link>
+                </li>
+              )}
               <li>
                 <Link href="/program/new" className="hover:text-[#DFFF00] transition-colors">
                   Buat Jadwal Baru
