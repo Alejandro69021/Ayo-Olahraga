@@ -1,22 +1,20 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
-  Calendar,
-  Clock,
   Download,
-  Dumbbell,
-  Activity,
   ImagePlus,
-  LayoutGrid,
-  Receipt,
   Share2,
   Trash2,
-  Trophy,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ResponsiveSheet } from "@/components/ui/ResponsiveSheet";
+import { BrandLogo } from "@/components/icons/EquipmentIcons";
+import {
+  ExerciseAttributeValueEnum,
+  MuscleIllustration,
+} from "@/components/BodyAnatomyMap";
 import { EXERCISES_DATABASE } from "@/data/exercises";
 import { WorkoutSessionPayload } from "@/lib/offline-storage";
 
@@ -28,33 +26,88 @@ interface WorkoutSummaryModalProps {
   onGoToProgram?: () => void;
 }
 
-type StoryTheme = "transparent" | "editorial" | "volt" | "receipt";
+type StoryTheme = "muscle-map" | "transparent" | "editorial" | "receipt";
 
 const STORY_THEMES: { id: StoryTheme; label: string; hint: string }[] = [
-  { id: "transparent", label: "Stiker", hint: "PNG transparan atau tempel langsung di atas fotomu (auto-hapus setelah unduh)" },
-  { id: "editorial", label: "Editorial", hint: "Poster gelap bergaya majalah olahraga dengan grid teknis" },
-  { id: "volt", label: "Volt", hint: "Poster kuning elektrik #DFFF00 kontras tinggi" },
-  { id: "receipt", label: "Struk Gym", hint: "Gaya struk latihan ikonik lengkap dengan rincian & barcode" },
+  { id: "muscle-map", label: "Peta Otot", hint: "Peta anatomi otot depan & belakang yang menyala sesuai sesi latihanmu" },
+  { id: "transparent", label: "Stiker", hint: "Overlay bersih di atas foto latihanmu atau PNG transparan" },
+  { id: "editorial", label: "Editorial", hint: "Poster gelap minimalis PAKAT dengan hierarki angka besar" },
+  { id: "receipt", label: "Struk Gym", hint: "Struk latihan bersih bergaya kertas thermal dengan barcode" },
 ];
 
 const EXERCISE_LOOKUP = new Map(EXERCISES_DATABASE.map((e) => [e.id, e]));
 
-function getFunVolumeEquivalence(totalVolumeKg: number): string | null {
-  if (totalVolumeKg <= 0) return null;
-  if (totalVolumeKg < 400) {
-    const galon = Math.max(1, Math.round(totalVolumeKg / 19));
-    return `Akumulasi ${totalVolumeKg.toLocaleString("id-ID")} kg ≈ ${galon} galon air`;
-  }
-  if (totalVolumeKg < 1500) {
-    const motor = Math.max(1, Math.round(totalVolumeKg / 110));
-    return `Akumulasi ${totalVolumeKg.toLocaleString("id-ID")} kg ≈ ${motor} motor matic`;
-  }
-  if (totalVolumeKg < 5500) {
-    const mobil = (totalVolumeKg / 1300).toFixed(1).replace(".", ",");
-    return `Akumulasi ${totalVolumeKg.toLocaleString("id-ID")} kg ≈ ${mobil} mobil city car`;
-  }
-  const gajah = (totalVolumeKg / 4500).toFixed(1).replace(".", ",");
-  return `Akumulasi ${totalVolumeKg.toLocaleString("id-ID")} kg ≈ ${gajah} gajah dewasa`;
+/** Serialize an inline React SVG element with computed fill/stroke into a crisp Image for Canvas export */
+async function renderSvgElementToImage(svgEl: SVGSVGElement): Promise<HTMLImageElement> {
+  const clone = svgEl.cloneNode(true) as SVGSVGElement;
+  const origNodes = svgEl.querySelectorAll("path, circle, rect, polygon, polyline, ellipse, line, g");
+  const cloneNodes = clone.querySelectorAll("path, circle, rect, polygon, polyline, ellipse, line, g");
+
+  origNodes.forEach((orig, idx) => {
+    const target = cloneNodes[idx];
+    if (!target) return;
+    const cs = window.getComputedStyle(orig);
+    if (cs.fill && cs.fill !== "none") {
+      target.setAttribute("fill", cs.fill);
+    }
+    if (cs.stroke && cs.stroke !== "none") {
+      target.setAttribute("stroke", cs.stroke);
+      if (cs.strokeWidth) target.setAttribute("stroke-width", cs.strokeWidth);
+    }
+    if (cs.opacity && cs.opacity !== "1") {
+      target.setAttribute("opacity", cs.opacity);
+    }
+  });
+
+  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  const serialized = new XMLSerializer().serializeToString(clone);
+  const blob = new Blob([serialized], { type: "image/svg+xml;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(img);
+    };
+    img.onerror = (err) => {
+      URL.revokeObjectURL(url);
+      reject(err);
+    };
+    img.src = url;
+  });
+}
+
+function drawPakatBarbellMark(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  size: number,
+  plateColor: string,
+  shaftColor: string
+) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(-Math.PI / 4);
+  const s = size / 64;
+  ctx.scale(s, s);
+  ctx.translate(-32, -32);
+
+  // Shaft
+  ctx.fillStyle = shaftColor;
+  ctx.beginPath();
+  ctx.roundRect(7, 29, 50, 6, 3);
+  ctx.fill();
+
+  // Plates
+  ctx.fillStyle = plateColor;
+  ctx.beginPath();
+  ctx.roundRect(14.5, 16.5, 7.5, 31, 2.6);
+  ctx.roundRect(42, 16.5, 7.5, 31, 2.6);
+  ctx.roundRect(8.5, 21.5, 4.5, 21, 2);
+  ctx.roundRect(51, 21.5, 4.5, 21, 2);
+  ctx.fill();
+  ctx.restore();
 }
 
 export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
@@ -64,11 +117,11 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
   programSessionLabel,
   onGoToProgram,
 }) => {
-  const [storyTheme, setStoryTheme] = useState<StoryTheme>("editorial");
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [storyTheme, setStoryTheme] = useState<StoryTheme>("muscle-map");
   const [isExporting, setIsExporting] = useState(false);
   const [bgPhotoUrl, setBgPhotoUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const muscleSvgRef = useRef<HTMLDivElement | null>(null);
 
   const clearBgPhoto = React.useCallback(() => {
     setBgPhotoUrl((prev) => {
@@ -114,530 +167,480 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
     };
   }, [bgPhotoUrl]);
 
+  // Compute primary & secondary trained muscles from completed exercises
+  const { trainedPrimaryMuscles, trainedSecondaryMuscles } = useMemo(() => {
+    if (!session) {
+      return {
+        trainedPrimaryMuscles: [] as ExerciseAttributeValueEnum[],
+        trainedSecondaryMuscles: [] as ExerciseAttributeValueEnum[],
+      };
+    }
+    const primarySet = new Set<ExerciseAttributeValueEnum>();
+    const secondarySet = new Set<ExerciseAttributeValueEnum>();
+
+    for (const ex of session.exercises) {
+      const hasDone = ex.sets.some((s) => s.completed);
+      if (!hasDone) continue;
+      const meta = EXERCISE_LOOKUP.get(ex.id);
+      if (!meta) continue;
+      primarySet.add(meta.primaryMuscle);
+      for (const sec of meta.secondaryMuscles) {
+        if (!primarySet.has(sec)) secondarySet.add(sec);
+      }
+    }
+
+    // Remove any secondary that is also primary
+    for (const p of primarySet) secondarySet.delete(p);
+
+    return {
+      trainedPrimaryMuscles: Array.from(primarySet),
+      trainedSecondaryMuscles: Array.from(secondarySet),
+    };
+  }, [session]);
+
   if (!session) return null;
 
-  const minutes = Math.floor(session.durationSeconds / 60);
-  const seconds = session.durationSeconds % 60;
-  const durationFormatted = `${minutes}m ${String(seconds).padStart(2, "0")}s`;
+  const mins = Math.floor(session.durationSeconds / 60);
+  const secs = session.durationSeconds % 60;
+  const clockFormatted = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 
   const totalCompletedSets = session.exercises.reduce(
     (acc, ex) => acc + ex.sets.filter((s) => s.completed).length,
     0
   );
 
-  // Cari angkatan terberat (Top Set) di sesi ini
-  let bestLift: { weight: number; reps: number; exerciseName: string } | null = null;
-  for (const ex of session.exercises) {
-    for (const s of ex.sets) {
-      if (!s.completed || s.weight <= 0) continue;
-      if (
-        !bestLift ||
-        s.weight > bestLift.weight ||
-        (s.weight === bestLift.weight && s.reps > bestLift.reps)
-      ) {
-        bestLift = { weight: s.weight, reps: s.reps, exerciseName: ex.name };
-      }
-    }
-  }
+  const totalVolumeKg = session.exercises.reduce((acc, ex) => {
+    const meta = EXERCISE_LOOKUP.get(ex.id);
+    if (meta?.equipment === "bodyweight" || meta?.trackingMode === "time") return acc;
+    return (
+      acc +
+      ex.sets
+        .filter((s) => s.completed)
+        .reduce((sAcc, s) => sAcc + (Number(s.weight) || 0) * (Number(s.reps) || 0), 0)
+    );
+  }, 0);
 
-  const isPureBodyweight = !bestLift;
-  const funEquivalence = getFunVolumeEquivalence(session.totalVolumeKg);
-
-  // Otot utama yang dilatih pada sesi ini
-  const targetMuscles: string[] = [];
-  const seenMuscles = new Set<string>();
-  for (const ex of session.exercises) {
-    const detail = EXERCISE_LOOKUP.get(ex.id);
-    if (detail?.primaryMuscleName) {
-      const cleanName = detail.primaryMuscleName.split("(")[0].trim();
-      if (cleanName && !seenMuscles.has(cleanName.toLowerCase())) {
-        seenMuscles.add(cleanName.toLowerCase());
-        targetMuscles.push(cleanName);
-      }
-    }
-  }
-
-  const setsWithForm = session.exercises.flatMap((ex) =>
-    ex.sets.filter((s) => s.formSummary && typeof s.formSummary.avgScore === "number")
+  const totalRepsOrSeconds = session.exercises.reduce(
+    (acc, ex) =>
+      acc +
+      ex.sets
+        .filter((s) => s.completed)
+        .reduce((sAcc, s) => sAcc + (Number(s.reps) || 0), 0),
+    0
   );
-  const avgFormScore =
-    setsWithForm.length > 0
-      ? Math.round(
-          setsWithForm.reduce((sum, s) => sum + (s.formSummary?.avgScore || 0), 0) /
-            setsWithForm.length
-        )
-      : null;
 
-  const dateObj = new Date(session.endedAt || Date.now());
-  const dateLabel = dateObj.toLocaleDateString("id-ID", {
+  const estimatedCalories = Math.max(
+    18,
+    Math.round(session.durationSeconds * 0.085 + totalCompletedSets * 5.5)
+  );
+
+  const completedExercises = session.exercises.filter((ex) =>
+    ex.sets.some((s) => s.completed)
+  );
+
+  const sessionDateObj = new Date(session.endedAt || Date.now());
+  const dateLabel = sessionDateObj.toLocaleDateString("id-ID", {
     day: "numeric",
     month: "short",
-    year: "numeric",
   });
-  const timeLabel = dateObj.toLocaleTimeString("id-ID", {
+  const timeLabel = sessionDateObj.toLocaleTimeString("id-ID", {
     hour: "2-digit",
     minute: "2-digit",
   });
-  const sessionTitle = (programSessionLabel || session.title || "SESI LATIHAN SELESAI").toUpperCase();
+  const dateStamp = `${dateLabel} · ${timeLabel}`;
+  const sessionTitle = programSessionLabel || "Strength";
 
-  const loadImageFromUrl = (url: string): Promise<HTMLImageElement | null> => {
-    return new Promise((resolve) => {
-      const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = () => resolve(null);
-      img.src = url;
-    });
-  };
+  const hasWeightedVolume = totalVolumeKg > 0;
+  const heroValue = hasWeightedVolume
+    ? `${totalVolumeKg.toLocaleString("id-ID")} kg`
+    : `${totalCompletedSets} Set`;
+  const heroLabel = hasWeightedVolume ? "TOTAL VOLUME" : "TOTAL SET SELESAI";
 
-  const renderStoryCanvas = (
-    theme: StoryTheme,
-    photoImg: HTMLImageElement | null = null
-  ): HTMLCanvasElement => {
+  const activeThemeMeta =
+    STORY_THEMES.find((t) => t.id === storyTheme) ?? STORY_THEMES[0];
+
+  const renderStoryPngBlob = async (): Promise<Blob> => {
+    const W = 1080;
+    const H = 1920;
     const canvas = document.createElement("canvas");
-    canvas.width = 1080;
-    canvas.height = 1920;
+    canvas.width = W;
+    canvas.height = H;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return canvas;
+    if (!ctx) throw new Error("Canvas context unavailable");
 
-    // -----------------------------------------------------------------------
-    // TEMA 4: STRUK GYM (RECEIPT)
-    // -----------------------------------------------------------------------
-    if (theme === "receipt") {
-      ctx.fillStyle = "#111215";
-      ctx.fillRect(0, 0, 1080, 1920);
-
-      // Kertas struk di tengah
-      const rx = 95;
-      const ry = 130;
-      const rw = 890;
-      const rh = 1660;
-      ctx.fillStyle = "#F4F1EA";
-      ctx.fillRect(rx, ry, rw, rh);
-
-      // Gerigi atas & bawah struk
-      ctx.fillStyle = "#111215";
-      for (let x = rx; x < rx + rw; x += 30) {
-        ctx.beginPath();
-        ctx.moveTo(x, ry);
-        ctx.lineTo(x + 15, ry + 18);
-        ctx.lineTo(x + 30, ry);
-        ctx.fill();
-
-        ctx.beginPath();
-        ctx.moveTo(x, ry + rh);
-        ctx.lineTo(x + 15, ry + rh - 18);
-        ctx.lineTo(x + 30, ry + rh);
-        ctx.fill();
-      }
-
-      const padX = rx + 64;
-      const rightX = rx + rw - 64;
-
-      ctx.fillStyle = "#111111";
-      ctx.textAlign = "center";
-      ctx.font = "900 58px 'Barlow Condensed', Impact, sans-serif";
-      ctx.fillText("PAKAT", 540, ry + 115);
-
-      ctx.font = "700 24px 'JetBrains Mono', monospace";
-      ctx.fillStyle = "#444444";
-      ctx.fillText("STRUK BUKTI LATIHAN · RESMI", 540, ry + 158);
-      ctx.fillText(`${dateLabel.toUpperCase()}  •  ${timeLabel} WIB`, 540, ry + 196);
-
-      const drawDashed = (y: number) => {
-        ctx.strokeStyle = "#888888";
-        ctx.lineWidth = 3;
-        ctx.setLineDash([12, 10]);
-        ctx.beginPath();
-        ctx.moveTo(padX, y);
-        ctx.lineTo(rightX, y);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      };
-
-      drawDashed(ry + 235);
-
-      ctx.textAlign = "left";
-      ctx.fillStyle = "#111111";
-      ctx.font = "700 26px 'JetBrains Mono', monospace";
-      ctx.fillText(`SESI   : ${sessionTitle.slice(0, 26)}`, padX, ry + 290);
-      ctx.fillText(`DURASI : ${durationFormatted.toUpperCase()}`, padX, ry + 335);
-      if (targetMuscles.length > 0) {
-        ctx.fillText(`OTOT   : ${targetMuscles.slice(0, 3).join(", ").toUpperCase()}`, padX, ry + 380);
-      }
-
-      drawDashed(ry + 425);
-
-      // Header kolom item
-      ctx.font = "700 24px 'JetBrains Mono', monospace";
-      ctx.fillStyle = "#555555";
-      ctx.fillText("GERAKAN", padX, ry + 472);
-      ctx.textAlign = "right";
-      ctx.fillText("SET / BEBAN", rightX, ry + 472);
-      ctx.textAlign = "left";
-
-      const items = session.exercises.slice(0, 7);
-      let cursorY = ry + 532;
-      items.forEach((ex, i) => {
-        const completed = ex.sets.filter((s) => s.completed);
-        const maxW = Math.max(0, ...completed.map((s) => s.weight));
-        const rightLabel = maxW > 0 ? `${completed.length}×${maxW}kg` : `${completed.length} SET (BW)`;
-
-        ctx.fillStyle = "#111111";
-        ctx.font = "700 28px 'JetBrains Mono', monospace";
-        ctx.fillText(`${String(i + 1).padStart(2, "0")} ${ex.name.slice(0, 24).toUpperCase()}`, padX, cursorY);
-        ctx.textAlign = "right";
-        ctx.fillText(rightLabel, rightX, cursorY);
-        ctx.textAlign = "left";
-        cursorY += 64;
-      });
-
-      const summaryY = Math.max(cursorY + 30, ry + 1020);
-      drawDashed(summaryY);
-
-      ctx.fillStyle = "#111111";
-      ctx.font = "800 32px 'JetBrains Mono', monospace";
-      if (bestLift) {
-        ctx.fillText("ANGKATAN TERBERAT", padX, summaryY + 64);
-        ctx.textAlign = "right";
-        ctx.fillText(`${bestLift.weight} KG × ${bestLift.reps}`, rightX, summaryY + 64);
-        ctx.textAlign = "left";
-      } else {
-        ctx.fillText("TOTAL REPETISI", padX, summaryY + 64);
-        ctx.textAlign = "right";
-        ctx.fillText(`${session.totalReps} REPS`, rightX, summaryY + 64);
-        ctx.textAlign = "left";
-      }
-
-      ctx.font = "700 26px 'JetBrains Mono', monospace";
-      ctx.fillStyle = "#333333";
-      ctx.fillText("TOTAL SET TUNTAS", padX, summaryY + 116);
-      ctx.textAlign = "right";
-      ctx.fillText(`${totalCompletedSets} SET`, rightX, summaryY + 116);
-      ctx.textAlign = "left";
-
-      if (funEquivalence) {
-        ctx.font = "700 24px 'JetBrains Mono', monospace";
-        ctx.fillStyle = "#444444";
-        ctx.fillText(funEquivalence.toUpperCase(), padX, summaryY + 172);
-      }
-
-      drawDashed(summaryY + 215);
-
-      // Barcode dekoratif
-      const bcY = ry + rh - 255;
-      let bx = padX + 40;
-      const pattern = [6, 3, 9, 4, 3, 12, 5, 3, 7, 4, 10, 3, 6, 8, 4, 3, 11, 5, 4, 9, 3, 7, 5, 10, 4, 6, 3, 8, 5, 12, 4, 6, 3, 9, 5, 4, 7, 3, 10];
-      ctx.fillStyle = "#111111";
-      pattern.forEach((w, idx) => {
-        if (idx % 2 === 0 && bx + w < rightX - 40) {
-          ctx.fillRect(bx, bcY, w * 2.2, 110);
-        }
-        bx += w * 2.8;
-      });
-
-      ctx.textAlign = "center";
-      ctx.font = "700 24px 'JetBrains Mono', monospace";
-      ctx.fillStyle = "#333333";
-      ctx.fillText("LUNAS · KERINGAT TERBAYAR TUNTAS", 540, ry + rh - 90);
-      ctx.textAlign = "left";
-      return canvas;
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      await document.fonts.ready;
     }
 
-    // -----------------------------------------------------------------------
-    // TEMA 1, 2, 3: STIKER TRANSPARAN / EDITORIAL / VOLT
-    // -----------------------------------------------------------------------
-    const isTransparent = theme === "transparent";
-    const isVolt = theme === "volt";
+    const displayFont = '"Barlow Condensed", "Plus Jakarta Sans", system-ui, sans-serif';
+    const bodyFont = '"Plus Jakarta Sans", system-ui, sans-serif';
+    const monoFont = '"JetBrains Mono", ui-monospace, monospace';
 
-    if (isTransparent) {
-      ctx.clearRect(0, 0, 1080, 1920);
-      if (photoImg && photoImg.naturalWidth > 0 && photoImg.naturalHeight > 0) {
-        // Center-crop cover ke 1080x1920
-        const targetRatio = 1080 / 1920;
-        const imgRatio = photoImg.naturalWidth / photoImg.naturalHeight;
-        let sx = 0;
-        let sy = 0;
-        let sw = photoImg.naturalWidth;
-        let sh = photoImg.naturalHeight;
-        if (imgRatio > targetRatio) {
-          sw = photoImg.naturalHeight * targetRatio;
-          sx = (photoImg.naturalWidth - sw) / 2;
-        } else {
-          sh = photoImg.naturalWidth / targetRatio;
-          sy = (photoImg.naturalHeight - sh) / 2;
-        }
-        ctx.drawImage(photoImg, sx, sy, sw, sh, 0, 0, 1080, 1920);
+    const drawCoverPhoto = async (photoUrl: string) => {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = reject;
+        image.src = photoUrl;
+      });
+      const scale = Math.max(W / img.width, H / img.height);
+      const dw = img.width * scale;
+      const dh = img.height * scale;
+      ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      // Clean dark scrim at top & bottom for text legibility
+      const topGrad = ctx.createLinearGradient(0, 0, 0, 420);
+      topGrad.addColorStop(0, "rgba(9,9,11,0.72)");
+      topGrad.addColorStop(1, "rgba(9,9,11,0)");
+      ctx.fillStyle = topGrad;
+      ctx.fillRect(0, 0, W, 420);
 
-        // Gradient scrim lembut agar overlay teks tetap tajam di atas foto terang/gelap
-        const scrim = ctx.createLinearGradient(0, 0, 0, 1920);
-        scrim.addColorStop(0, "rgba(0, 0, 0, 0.56)");
-        scrim.addColorStop(0.45, "rgba(0, 0, 0, 0.34)");
-        scrim.addColorStop(1, "rgba(0, 0, 0, 0.78)");
-        ctx.fillStyle = scrim;
-        ctx.fillRect(0, 0, 1080, 1920);
+      const botGrad = ctx.createLinearGradient(0, H - 760, 0, H);
+      botGrad.addColorStop(0, "rgba(9,9,11,0)");
+      botGrad.addColorStop(1, "rgba(9,9,11,0.88)");
+      ctx.fillStyle = botGrad;
+      ctx.fillRect(0, H - 760, W, 760);
+    };
+
+    // ==================== THEME 1: PETA OTOT (Garmin × PAKAT) ====================
+    if (storyTheme === "muscle-map") {
+      ctx.fillStyle = "#09090B";
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle architectural chevron lines in outer background (zero glow)
+      ctx.strokeStyle = "rgba(255,255,255,0.035)";
+      ctx.lineWidth = 3;
+      for (let i = -2; i < 10; i++) {
+        const y = 140 + i * 200;
+        ctx.beginPath();
+        ctx.moveTo(0, y - 140);
+        ctx.lineTo(W / 2, y + 60);
+        ctx.lineTo(W, y - 140);
+        ctx.stroke();
       }
-    } else if (isVolt) {
+
+      // Soft dark center vignette so anatomy map pops cleanly
+      ctx.fillStyle = "#09090B";
+      ctx.beginPath();
+      ctx.ellipse(W / 2, 920, 440, 520, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Top Header Left: Icon + Title + Date
+      drawPakatBarbellMark(ctx, 118, 178, 66, "#DFFF00", "#FAFAFA");
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#FAFAFA";
+      ctx.font = `800 54px ${bodyFont}`;
+      ctx.fillText(sessionTitle, 180, 176);
+
+      ctx.fillStyle = "#A1A1AA";
+      ctx.font = `500 32px ${monoFont}`;
+      ctx.fillText(dateStamp, 180, 224);
+
+      // Top Right Wordmark
+      ctx.textAlign = "right";
       ctx.fillStyle = "#DFFF00";
-      ctx.fillRect(0, 0, 1080, 1920);
+      ctx.font = `900 34px ${displayFont}`;
+      ctx.fillText("PAKAT", W - 84, 188);
 
-      // Diagonal black brutalist top strip
-      ctx.fillStyle = "#080808";
-      ctx.fillRect(0, 0, 1080, 195);
-    } else {
-      // Editorial Dark Athletic
-      const grad = ctx.createLinearGradient(0, 0, 1080, 1920);
-      grad.addColorStop(0, "#101218");
-      grad.addColorStop(0.5, "#07080A");
-      grad.addColorStop(1, "#040507");
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 1080, 1920);
-
-      // Subtle technical coordinate grid
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.045)";
-      ctx.lineWidth = 1.5;
-      for (let gx = 90; gx < 1080; gx += 120) {
-        ctx.beginPath();
-        ctx.moveTo(gx, 0);
-        ctx.lineTo(gx, 1920);
-        ctx.stroke();
-      }
-      for (let gy = 90; gy < 1920; gy += 120) {
-        ctx.beginPath();
-        ctx.moveTo(0, gy);
-        ctx.lineTo(1080, gy);
-        ctx.stroke();
-      }
-
-      // Bold diagonal Volt accent slash
-      ctx.fillStyle = "rgba(223, 255, 0, 0.08)";
-      ctx.beginPath();
-      ctx.moveTo(760, 0);
-      ctx.lineTo(1080, 0);
-      ctx.lineTo(1080, 520);
-      ctx.lineTo(540, 520);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    const primaryText = isVolt ? "#080808" : "#FFFFFF";
-    const accentText = isVolt ? "#080808" : "#DFFF00";
-    const mutedText = isVolt ? "rgba(8,8,8,0.68)" : "rgba(255,255,255,0.68)";
-    const cardBg = isVolt ? "rgba(8,8,8,0.09)" : isTransparent ? "rgba(8,8,8,0.45)" : "rgba(255,255,255,0.05)";
-    const cardBorder = isVolt ? "rgba(8,8,8,0.22)" : "rgba(255,255,255,0.14)";
-
-    if (isTransparent) {
-      ctx.shadowColor = "rgba(0, 0, 0, 0.8)";
-      ctx.shadowBlur = 22;
-      ctx.shadowOffsetY = 5;
-    }
-
-    // Top Brand Header
-    ctx.fillStyle = isVolt ? "#DFFF00" : accentText;
-    ctx.font = "900 44px 'Barlow Condensed', Impact, sans-serif";
-    ctx.fillText("PAKAT", 86, 122);
-
-    ctx.fillStyle = isVolt ? "rgba(255,255,255,0.75)" : mutedText;
-    ctx.font = "700 28px 'JetBrains Mono', monospace";
-    ctx.textAlign = "right";
-    ctx.fillText(dateLabel.toUpperCase(), 994, 122);
-    ctx.textAlign = "left";
-
-    const fitText = (text: string, maxWidth: number): string => {
-      if (ctx.measureText(text).width <= maxWidth) return text;
-      let out = text;
-      while (out.length > 1 && ctx.measureText(`${out}…`).width > maxWidth) {
-        out = out.slice(0, -1);
-      }
-      return `${out.trimEnd()}…`;
-    };
-
-    const drawRoundedRect = (x: number, y: number, w: number, h: number, r: number) => {
-      ctx.beginPath();
-      ctx.moveTo(x + r, y);
-      ctx.lineTo(x + w - r, y);
-      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-      ctx.lineTo(x + w, y + h - r);
-      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-      ctx.lineTo(x + r, y + h);
-      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-      ctx.lineTo(x, y + r);
-      ctx.quadraticCurveTo(x, y, x + r, y);
-      ctx.closePath();
-    };
-
-    // Session Title
-    ctx.fillStyle = primaryText;
-    ctx.font = "900 72px 'Barlow Condensed', Impact, sans-serif";
-    ctx.fillText(fitText(sessionTitle, 908), 86, 295);
-
-    // Muscle Chips (auto-wrap pill badges, anti-terpotong)
-    let afterChipsY = 340;
-    if (targetMuscles.length > 0) {
-      ctx.save();
-      ctx.shadowBlur = 0;
-      ctx.shadowOffsetY = 0;
-      ctx.font = "700 24px 'JetBrains Mono', monospace";
-      const chipH = 44;
-      const chipPadX = 20;
-      const chipGapX = 14;
-      const chipGapY = 14;
-      const maxX = 994;
-      let cx = 86;
-      let cy = 326;
-      let rows = 1;
-
-      for (const muscle of targetMuscles.slice(0, 5)) {
-        const label = fitText(muscle.toUpperCase(), 420);
-        const pillW = Math.ceil(ctx.measureText(label).width) + chipPadX * 2;
-        if (cx + pillW > maxX && cx > 86) {
-          cx = 86;
-          cy += chipH + chipGapY;
-          rows += 1;
-          if (rows > 2) break;
+      // Center Dynamic Muscle Anatomy SVG
+      const svgEl = muscleSvgRef.current?.querySelector("svg");
+      if (svgEl) {
+        try {
+          const svgImg = await renderSvgElementToImage(svgEl);
+          const targetW = 860;
+          const targetH = (targetW * 462) / 535;
+          ctx.drawImage(svgImg, (W - targetW) / 2, 470, targetW, targetH);
+        } catch {
+          // Fallback text if SVG serialization is blocked
         }
-        drawRoundedRect(cx, cy, pillW, chipH, 10);
-        ctx.fillStyle = isVolt ? "rgba(8,8,8,0.12)" : "rgba(255,255,255,0.12)";
-        ctx.fill();
-        ctx.strokeStyle = isVolt ? "rgba(8,8,8,0.22)" : "rgba(255,255,255,0.2)";
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-
-        ctx.fillStyle = isVolt ? "#080808" : "#FFFFFF";
-        ctx.fillText(label, cx + chipPadX, cy + 30);
-        cx += pillW + chipGapX;
       }
-      ctx.restore();
-      afterChipsY = cy + chipH + 26;
-    }
 
-    // Accent bar
-    const accentY = Math.max(385, afterChipsY);
-    const yShift = accentY - 385;
-    ctx.fillStyle = accentText;
-    ctx.fillRect(86, accentY, 160, 10);
-
-    // HERO FLEX STAT (Angkatan Terberat / Total Reps)
-    ctx.fillStyle = mutedText;
-    ctx.font = "700 32px 'JetBrains Mono', monospace";
-    ctx.fillText(
-      isPureBodyweight ? "TOTAL REPETISI TUNTAS" : "ANGKATAN TERBERAT (TOP SET)",
-      86,
-      495 + yShift
-    );
-
-    const heroValue = isPureBodyweight
-      ? session.totalReps.toLocaleString("id-ID")
-      : String(bestLift!.weight);
-    const heroUnit = isPureBodyweight ? "REPS" : "KG";
-
-    ctx.fillStyle = primaryText;
-    ctx.font = "900 210px 'Barlow Condensed', Impact, sans-serif";
-    ctx.fillText(heroValue, 86, 680 + yShift);
-
-    const heroWidth = ctx.measureText(heroValue).width;
-    ctx.fillStyle = accentText;
-    ctx.font = "900 78px 'Barlow Condensed', Impact, sans-serif";
-    ctx.fillText(heroUnit, 86 + heroWidth + 22, 680 + yShift);
-
-    // Hero subtitle
-    ctx.fillStyle = primaryText;
-    ctx.font = "700 36px 'Plus Jakarta Sans', sans-serif";
-    const heroSub = isPureBodyweight
-      ? `Bodyweight Session · ${session.exercises.length} Gerakan`
-      : `${bestLift!.exerciseName} · ${bestLift!.reps} Reps`;
-    ctx.fillText(fitText(heroSub, 908), 86, 750 + yShift);
-
-    if (funEquivalence) {
-      ctx.fillStyle = accentText;
-      ctx.font = "700 28px 'JetBrains Mono', monospace";
-      ctx.fillText(fitText(funEquivalence.toUpperCase(), 908), 86, 808 + yShift);
-    }
-
-    // 3 Stat Tiles Grid
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetY = 0;
-
-    const tileY = 885 + yShift;
-    const tileW = 286;
-    const tileH = 190;
-    const gap = 25;
-    const tiles = [
-      { label: "DURASI", value: durationFormatted },
-      { label: "SET TUNTAS", value: `${totalCompletedSets} SET` },
-      avgFormScore !== null
-        ? { label: "AI FORM", value: `${avgFormScore}/100` }
-        : { label: "TOTAL REPS", value: `${session.totalReps}` },
-    ];
-
-    tiles.forEach((tile, idx) => {
-      const tx = 86 + idx * (tileW + gap);
-      drawRoundedRect(tx, tileY, tileW, tileH, 16);
-      ctx.fillStyle = cardBg;
+      // Minimalist 2-dot Legend
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#DFFF00";
+      ctx.beginPath();
+      ctx.arc(340, 1280, 9, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = cardBorder;
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      ctx.fillStyle = "#A1A1AA";
+      ctx.font = `600 26px ${monoFont}`;
+      ctx.fillText("OTOT UTAMA", 362, 1289);
 
-      ctx.fillStyle = mutedText;
-      ctx.font = "700 24px 'JetBrains Mono', monospace";
-      ctx.fillText(tile.label, tx + 26, tileY + 56);
+      ctx.fillStyle = "#A1A1AA";
+      ctx.beginPath();
+      ctx.arc(600, 1280, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillText("PENDUKUNG", 622, 1289);
 
-      ctx.fillStyle = primaryText;
-      ctx.font = "900 58px 'Barlow Condensed', Impact, sans-serif";
-      ctx.fillText(tile.value, tx + 26, tileY + 136);
-    });
+      // Bottom Garmin-inspired Stat Block (clean, airy, tabular)
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#FAFAFA";
+      ctx.font = `900 132px ${displayFont}`;
+      ctx.fillText(clockFormatted, 84, 1520);
 
-    if (isTransparent) {
-      ctx.shadowColor = "rgba(0, 0, 0, 0.8)";
-      ctx.shadowBlur = 18;
-      ctx.shadowOffsetY = 4;
-    }
+      ctx.fillStyle = "#A1A1AA";
+      ctx.font = `500 32px ${bodyFont}`;
+      ctx.fillText("Total Waktu", 84, 1568);
 
-    // Exercise Breakdown
-    const listStartY = 1155 + yShift;
-    ctx.fillStyle = mutedText;
-    ctx.font = "700 28px 'JetBrains Mono', monospace";
-    ctx.fillText("HIGHLIGHT GERAKAN", 86, listStartY);
+      // Hairline divider
+      ctx.fillStyle = "rgba(255,255,255,0.12)";
+      ctx.fillRect(84, 1618, W - 168, 2);
 
-    session.exercises.slice(0, 5).forEach((ex, idx) => {
-      const y = listStartY + 74 + idx * 78;
-      const done = ex.sets.filter((s) => s.completed);
-      const maxW = Math.max(0, ...done.map((s) => s.weight));
+      // Bottom 2-Column Stats
+      ctx.fillStyle = "#FAFAFA";
+      ctx.font = `800 64px ${displayFont}`;
+      ctx.fillText(`${estimatedCalories} kkal`, 84, 1712);
+      ctx.fillStyle = "#A1A1AA";
+      ctx.font = `500 30px ${bodyFont}`;
+      ctx.fillText(`Est. Kalori · ${totalCompletedSets} Set`, 84, 1756);
 
-      ctx.fillStyle = primaryText;
-      ctx.font = "700 36px 'Plus Jakarta Sans', sans-serif";
-      ctx.fillText(fitText(ex.name, 640), 86, y);
-
-      ctx.fillStyle = accentText;
-      ctx.font = "700 30px 'JetBrains Mono', monospace";
-      ctx.textAlign = "right";
+      ctx.fillStyle = "#DFFF00";
+      ctx.font = `800 64px ${displayFont}`;
       ctx.fillText(
-        maxW > 0 ? `${done.length} SET · ${maxW} KG` : `${done.length} SET · BW`,
-        994,
-        y
+        hasWeightedVolume ? `${totalVolumeKg.toLocaleString("id-ID")} kg` : `${totalRepsOrSeconds} Rep`,
+        W / 2 + 20,
+        1712
       );
-      ctx.textAlign = "left";
-    });
-
-    // Bottom Watermark
-    ctx.fillStyle = mutedText;
-    ctx.font = "700 26px 'JetBrains Mono', monospace";
-    ctx.fillText("PAKAT · FITNESS TRACKER", 86, 1840);
-    if (session.prsBroken > 0) {
-      ctx.fillStyle = accentText;
-      ctx.textAlign = "right";
-      ctx.fillText(`${session.prsBroken} REKOR BARU (PR)`, 994, 1840);
-      ctx.textAlign = "left";
+      ctx.fillStyle = "#A1A1AA";
+      ctx.font = `500 30px ${bodyFont}`;
+      ctx.fillText(hasWeightedVolume ? "Total Volume" : "Total Repetisi", W / 2 + 20, 1756);
     }
 
-    return canvas;
-  };
+    // ==================== THEME 2: STIKER (Photo / Transparent) ====================
+    else if (storyTheme === "transparent") {
+      if (bgPhotoUrl) {
+        await drawCoverPhoto(bgPhotoUrl);
+      } else {
+        ctx.clearRect(0, 0, W, H);
+      }
 
-  const generatePngBlob = async (theme: StoryTheme): Promise<Blob | null> => {
-    const photoImg =
-      theme === "transparent" && bgPhotoUrl ? await loadImageFromUrl(bgPhotoUrl) : null;
-    const canvas = renderStoryCanvas(theme, photoImg);
-    return new Promise((resolve) => canvas.toBlob((blob) => resolve(blob), "image/png"));
+      // Top Left Brand
+      drawPakatBarbellMark(ctx, 118, 172, 60, "#DFFF00", "#FAFAFA");
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#FAFAFA";
+      ctx.font = `900 44px ${displayFont}`;
+      ctx.fillText("PAKAT", 170, 188);
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = "rgba(255,255,255,0.75)";
+      ctx.font = `600 28px ${monoFont}`;
+      ctx.fillText(dateStamp, W - 84, 184);
+
+      // Bottom Clean Overlay (airy typography, zero heavy boxes)
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#DFFF00";
+      ctx.font = `700 28px ${monoFont}`;
+      ctx.fillText(sessionTitle.toUpperCase(), 84, 1380);
+
+      ctx.fillStyle = "#FAFAFA";
+      ctx.font = `900 156px ${displayFont}`;
+      ctx.fillText(heroValue, 84, 1525);
+
+      ctx.fillStyle = "rgba(255,255,255,0.22)";
+      ctx.fillRect(84, 1575, W - 168, 2);
+
+      // 3 airy inline metrics
+      const cols = [
+        { val: clockFormatted, lbl: "DURASI" },
+        { val: `${totalCompletedSets}`, lbl: "SET" },
+        { val: `${completedExercises.length}`, lbl: "GERAKAN" },
+      ];
+      cols.forEach((c, i) => {
+        const x = 84 + i * 320;
+        ctx.fillStyle = "#FAFAFA";
+        ctx.font = `800 62px ${displayFont}`;
+        ctx.fillText(c.val, x, 1665);
+        ctx.fillStyle = "rgba(255,255,255,0.68)";
+        ctx.font = `600 24px ${monoFont}`;
+        ctx.fillText(c.lbl, x, 1708);
+      });
+    }
+
+    // ==================== THEME 3: EDITORIAL (Architectural PAKAT) ====================
+    else if (storyTheme === "editorial") {
+      ctx.fillStyle = "#09090B";
+      ctx.fillRect(0, 0, W, H);
+
+      // Header
+      drawPakatBarbellMark(ctx, 118, 174, 62, "#DFFF00", "#FAFAFA");
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#FAFAFA";
+      ctx.font = `900 44px ${displayFont}`;
+      ctx.fillText("PAKAT", 172, 190);
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#71717A";
+      ctx.font = `600 26px ${monoFont}`;
+      ctx.fillText(dateStamp.toUpperCase(), W - 84, 186);
+
+      ctx.fillStyle = "rgba(255,255,255,0.1)";
+      ctx.fillRect(84, 240, W - 168, 2);
+
+      // Hero Metric
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#DFFF00";
+      ctx.font = `700 28px ${monoFont}`;
+      ctx.fillText(`01 / ${heroLabel}`, 84, 340);
+
+      ctx.fillStyle = "#FAFAFA";
+      ctx.font = `900 180px ${displayFont}`;
+      ctx.fillText(heroValue, 84, 510);
+
+      // 3-Column Hairline Strip
+      ctx.fillStyle = "rgba(255,255,255,0.1)";
+      ctx.fillRect(84, 575, W - 168, 2);
+      ctx.fillRect(84, 740, W - 168, 2);
+
+      const metrics = [
+        { k: "WAKTU", v: clockFormatted },
+        { k: "SET SELESAI", v: `${totalCompletedSets}` },
+        { k: "EST. KALORI", v: `${estimatedCalories} kkal` },
+      ];
+      metrics.forEach((m, i) => {
+        const x = 84 + i * 310;
+        ctx.fillStyle = "#71717A";
+        ctx.font = `600 24px ${monoFont}`;
+        ctx.fillText(m.k, x, 632);
+        ctx.fillStyle = "#FAFAFA";
+        ctx.font = `800 54px ${displayFont}`;
+        ctx.fillText(m.v, x, 704);
+      });
+
+      // Top 3 Exercises (spacious, uncrowded)
+      ctx.fillStyle = "#71717A";
+      ctx.font = `700 26px ${monoFont}`;
+      ctx.fillText("02 / RINGKASAN GERAKAN", 84, 845);
+
+      const top3 = completedExercises.slice(0, 3);
+      top3.forEach((ex, i) => {
+        const y = 940 + i * 210;
+        const doneSets = ex.sets.filter((s) => s.completed);
+        const maxW = Math.max(0, ...doneSets.map((s) => Number(s.weight) || 0));
+        const statText = maxW > 0 ? `${doneSets.length} set · ${maxW} kg` : `${doneSets.length} set`;
+
+        ctx.fillStyle = "#DFFF00";
+        ctx.font = `700 28px ${monoFont}`;
+        ctx.fillText(`0${i + 1}`, 84, y);
+
+        ctx.fillStyle = "#FAFAFA";
+        ctx.font = `800 46px ${bodyFont}`;
+        const shortName = ex.name.length > 26 ? `${ex.name.slice(0, 25)}…` : ex.name;
+        ctx.fillText(shortName, 160, y);
+
+        ctx.fillStyle = "#A1A1AA";
+        ctx.font = `600 30px ${monoFont}`;
+        ctx.fillText(statText, 160, y + 50);
+
+        ctx.fillStyle = "rgba(255,255,255,0.08)";
+        ctx.fillRect(84, y + 96, W - 168, 2);
+      });
+
+      if (completedExercises.length > 3) {
+        ctx.fillStyle = "#71717A";
+        ctx.font = `600 28px ${monoFont}`;
+        ctx.fillText(`+${completedExercises.length - 3} gerakan lainnya`, 84, 1615);
+      }
+
+      // Footer
+      ctx.fillStyle = "#71717A";
+      ctx.font = `600 26px ${monoFont}`;
+      ctx.fillText("PAKAT · PADAT & KUAT", 84, 1810);
+    }
+
+    // ==================== THEME 4: STRUK GYM (Minimal Thermal Receipt) ====================
+    else {
+      ctx.fillStyle = "#09090B";
+      ctx.fillRect(0, 0, W, H);
+
+      const rx = 110;
+      const ry = 140;
+      const rw = W - 220;
+      const rh = H - 280;
+
+      ctx.fillStyle = "#F4F4F0";
+      ctx.beginPath();
+      ctx.roundRect(rx, ry, rw, rh, 28);
+      ctx.fill();
+
+      ctx.fillStyle = "#111113";
+      ctx.textAlign = "center";
+      ctx.font = `900 72px ${displayFont}`;
+      ctx.fillText("PAKAT", W / 2, ry + 118);
+
+      ctx.fillStyle = "#52525B";
+      ctx.font = `600 24px ${monoFont}`;
+      ctx.fillText(`${sessionTitle.toUpperCase()} · ${dateStamp}`, W / 2, ry + 166);
+
+      // Dashed divider
+      ctx.strokeStyle = "#A1A1AA";
+      ctx.setLineDash([8, 8]);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(rx + 64, ry + 220);
+      ctx.lineTo(rx + rw - 64, ry + 220);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Spacious Item List (max 5)
+      const list = completedExercises.slice(0, 5);
+      list.forEach((ex, i) => {
+        const y = ry + 310 + i * 140;
+        const doneSets = ex.sets.filter((s) => s.completed);
+        const maxW = Math.max(0, ...doneSets.map((s) => Number(s.weight) || 0));
+        const rightVal = maxW > 0 ? `${doneSets.length}x · ${maxW}kg` : `${doneSets.length} set`;
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#111113";
+        ctx.font = `700 34px ${bodyFont}`;
+        const label = ex.name.length > 22 ? `${ex.name.slice(0, 21)}…` : ex.name;
+        ctx.fillText(label, rx + 64, y);
+
+        ctx.textAlign = "right";
+        ctx.font = `700 30px ${monoFont}`;
+        ctx.fillText(rightVal, rx + rw - 64, y);
+      });
+
+      // Bottom totals
+      const totalY = ry + rh - 410;
+      ctx.strokeStyle = "#A1A1AA";
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      ctx.moveTo(rx + 64, totalY);
+      ctx.lineTo(rx + rw - 64, totalY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const rows = [
+        ["TOTAL WAKTU", clockFormatted],
+        ["TOTAL SET", `${totalCompletedSets} SET`],
+        ["TOTAL VOLUME", hasWeightedVolume ? `${totalVolumeKg.toLocaleString("id-ID")} KG` : `${totalRepsOrSeconds} REP`],
+      ];
+      rows.forEach(([k, v], i) => {
+        const y = totalY + 75 + i * 64;
+        ctx.textAlign = "left";
+        ctx.fillStyle = "#52525B";
+        ctx.font = `600 26px ${monoFont}`;
+        ctx.fillText(k, rx + 64, y);
+
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#111113";
+        ctx.font = `800 32px ${monoFont}`;
+        ctx.fillText(v, rx + rw - 64, y);
+      });
+
+      // Clean barcode
+      const barY = ry + rh - 140;
+      ctx.fillStyle = "#111113";
+      for (let b = 0; b < 34; b++) {
+        const bw = b % 3 === 0 ? 10 : 5;
+        ctx.fillRect(rx + 110 + b * 19, barY, bw, 68);
+      }
+    }
+
+    return new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error("Gagal membuat file PNG"));
+      }, "image/png");
+    });
   };
 
   const triggerDownload = (blob: Blob, filename: string) => {
@@ -647,24 +650,24 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
     a.download = filename;
     document.body.appendChild(a);
     a.click();
-    a.remove();
+    document.body.removeChild(a);
     URL.revokeObjectURL(url);
   };
 
   const handleDownloadStory = async () => {
     setIsExporting(true);
     try {
-      const hadCustomPhoto = storyTheme === "transparent" && Boolean(bgPhotoUrl);
-      const blob = await generatePngBlob(storyTheme);
-      if (!blob) return;
-      const fileSuffix = hadCustomPhoto ? "foto-flexcard" : storyTheme;
-      triggerDownload(blob, `pakat-story-${fileSuffix}.png`);
-      if (hadCustomPhoto) {
+      const blob = await renderStoryPngBlob();
+      const suffix = `${storyTheme}-${new Date(session.endedAt || Date.now()).toISOString().slice(0, 10)}`;
+      triggerDownload(blob, `pakat-story-${suffix}.png`);
+      if (storyTheme === "transparent" && bgPhotoUrl) {
         clearBgPhoto();
-        toast.success("Flexcard berhasil diunduh. Foto sementara dihapus.");
+        toast.success("Flexcard berhasil diunduh. Foto latar otomatis dihapus dari perangkat.");
       } else {
-        toast.success("PNG 1080×1920 diunduh. Siap unggah ke IG Story.");
+        toast.success("Flexcard 9:16 berhasil diunduh.");
       }
+    } catch {
+      toast.error("Gagal mengekspor Flexcard PNG.");
     } finally {
       setIsExporting(false);
     }
@@ -673,84 +676,58 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
   const handleShareStory = async () => {
     setIsExporting(true);
     try {
-      const hadCustomPhoto = storyTheme === "transparent" && Boolean(bgPhotoUrl);
-      const blob = await generatePngBlob(storyTheme);
-      const highlightText = isPureBodyweight
-        ? `Total Repetisi: ${session.totalReps} reps`
-        : `Angkatan Terberat: ${bestLift!.weight} kg × ${bestLift!.reps} · ${bestLift!.exerciseName}`;
-      const shareText = `SESI SELESAI · PAKAT\n${highlightText}\nDurasi: ${durationFormatted} · ${totalCompletedSets} Set`;
-
-      if (blob && typeof navigator !== "undefined" && navigator.share) {
-        const fileSuffix = hadCustomPhoto ? "foto-flexcard" : storyTheme;
-        const file = new File([blob], `pakat-story-${fileSuffix}.png`, { type: "image/png" });
-        const canShareFile =
-          typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
-
-        if (canShareFile) {
-          try {
-            await navigator.share({
-              title: "PAKAT IG Story",
-              text: shareText,
-              files: [file],
-            });
-            if (hadCustomPhoto) clearBgPhoto();
-            return;
-          } catch {
-            return;
-          }
-        }
+      const blob = await renderStoryPngBlob();
+      const suffix = `${storyTheme}-${new Date(session.endedAt || Date.now()).toISOString().slice(0, 10)}`;
+      const file = new File([blob], `pakat-story-${suffix}.png`, { type: "image/png" });
+      const nav = navigator as Navigator & {
+        canShare?: (data: { files?: File[] }) => boolean;
+      };
+      if (nav.share && nav.canShare?.({ files: [file] })) {
+        await nav.share({
+          title: "PAKAT Workout Story",
+          text: `${sessionTitle} · ${clockFormatted} · ${heroValue}`,
+          files: [file],
+        });
+        if (storyTheme === "transparent" && bgPhotoUrl) clearBgPhoto();
+      } else {
+        triggerDownload(blob, `pakat-story-${suffix}.png`);
+        if (storyTheme === "transparent" && bgPhotoUrl) clearBgPhoto();
+        toast.success("Flexcard diunduh — siap langsung diunggah ke IG Story / TikTok.");
       }
-
-      if (blob) {
-        const fileSuffix = hadCustomPhoto ? "foto-flexcard" : storyTheme;
-        triggerDownload(blob, `pakat-story-${fileSuffix}.png`);
-        if (hadCustomPhoto) {
-          clearBgPhoto();
-          toast.success("Flexcard diunduh. Foto sementara dihapus.");
-        } else {
-          toast.success("PNG IG Story diunduh.");
-        }
+    } catch (err) {
+      if ((err as Error)?.name !== "AbortError") {
+        toast.error("Gagal membagikan Flexcard.");
       }
     } finally {
       setIsExporting(false);
     }
   };
 
-  const isVoltPreview = storyTheme === "volt";
-  const isReceiptPreview = storyTheme === "receipt";
-  const previewBgClass =
-    storyTheme === "transparent"
-      ? "bg-[repeating-conic-gradient(#1a1b20_0%_25%,#111216_0%_50%)] bg-[length:18px_18px] text-white"
-      : isVoltPreview
-      ? "bg-[#DFFF00] text-black"
-      : isReceiptPreview
-      ? "bg-[#F4F1EA] text-zinc-900 font-mono"
-      : "bg-[#111113] text-white";
-
   return (
-    <ResponsiveSheet
-      open={Boolean(session)}
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-      title="Ringkasan Latihan IG Story"
-      maxWidthClass="sm:max-w-md"
-    >
-        {/* Theme Switcher Header */}
-        <div className="px-4 pt-3 sm:pt-4 pb-3.5 bg-[#111113] border-b border-white/[0.08] space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-mono font-bold text-[#DFFF00]">
-              <Trophy className="w-4 h-4 shrink-0" />
-              <span>RINGKASAN LATIHAN · IG STORY 9:16</span>
+    <ResponsiveSheet open={Boolean(session)} onOpenChange={(open) => !open && onClose()} title="Ringkasan Latihan Flexcard" maxWidthClass="sm:max-w-md">
+      <div className="w-full max-w-md mx-auto bg-[#111113] border border-white/[0.08] rounded-3xl overflow-hidden text-zinc-100">
+        {/* Top Modal Header */}
+        <div className="px-5 pt-5 pb-3 border-b border-white/[0.08] space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="font-metric text-xl font-black uppercase tracking-tight text-white">
+                Sesi Selesai
+              </h2>
+              <p className="text-[11px] font-mono text-zinc-400">
+                Flexcard 9:16 · {dateStamp}
+              </p>
             </div>
             <button
+              type="button"
               onClick={onClose}
-              aria-label="Tutup Ringkasan"
-              className="p-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white border border-zinc-700/80 transition-colors shrink-0"
+              aria-label="Tutup ringkasan"
+              className="p-2 rounded-full bg-[#18181B] hover:bg-zinc-800 text-zinc-400 hover:text-white border border-white/[0.08] transition-colors shrink-0"
             >
               <X className="w-4 h-4" />
             </button>
           </div>
+
+          {/* 4-Theme Selector */}
           <div className="grid grid-cols-4 gap-1.5">
             {STORY_THEMES.map((t) => (
               <button
@@ -760,14 +737,15 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
                 className={`py-2 px-1.5 rounded-xl text-[11px] font-metric font-bold uppercase tracking-wide border transition-colors ${
                   storyTheme === t.id
                     ? "bg-[#DFFF00] text-black border-[#DFFF00]"
-                    : "bg-[#14151A] text-zinc-300 border-zinc-800 hover:border-zinc-700"
+                    : "bg-[#18181B] text-zinc-300 border-white/[0.08] hover:border-white/20"
                 }`}
               >
                 {t.label}
               </button>
             ))}
           </div>
-          {storyTheme === "transparent" ? (
+
+          {storyTheme === "transparent" && (
             <div className="pt-0.5">
               <input
                 ref={fileInputRef}
@@ -780,7 +758,7 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex-1 py-2 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-dashed border-zinc-700 hover:border-[#DFFF00]/60 text-xs font-semibold text-zinc-200 flex items-center justify-center gap-2 transition-colors"
+                  className="flex-1 py-2 px-3 rounded-xl bg-[#18181B] hover:bg-zinc-800 border border-dashed border-white/[0.14] hover:border-[#DFFF00]/60 text-xs font-semibold text-zinc-200 flex items-center justify-center gap-2 transition-colors"
                 >
                   <ImagePlus className="w-4 h-4 text-[#DFFF00]" />
                   <span>{bgPhotoUrl ? "Ganti Foto" : "Tambah Foto Latar"}</span>
@@ -798,353 +776,313 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
                 )}
               </div>
             </div>
-          ) : (
-            <p className="text-[11px] text-zinc-400">
-              {STORY_THEMES.find((t) => t.id === storyTheme)?.hint}
-            </p>
           )}
         </div>
 
-        {/* Live Preview Card */}
-        <div className="p-4 sm:p-5 overflow-y-auto custom-scrollbar flex-1 bg-[#080808]">
-          {isReceiptPreview ? (
-            /* RECEIPT / STRUK GYM PREVIEW */
-            <div className={`rounded-2xl p-5 border border-zinc-300 shadow-lg ${previewBgClass} space-y-3.5`}>
-              <div className="text-center space-y-0.5">
-                <div className="inline-flex items-center gap-1.5 font-metric text-xl font-black tracking-tight text-zinc-950">
-                  <Receipt className="w-4 h-4" />
-                  <span>PAKAT</span>
-                </div>
-                <p className="text-[10px] uppercase tracking-widest text-zinc-500">
-                  STRUK BUKTI LATIHAN · {dateLabel} • {timeLabel}
-                </p>
-              </div>
-
-              <div className="border-t border-dashed border-zinc-400 pt-2.5 text-[11px] space-y-1">
-                <div className="flex justify-between">
-                  <span className="text-zinc-500">SESI</span>
-                  <span className="font-bold text-zinc-900 truncate max-w-[65%]">{sessionTitle}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-zinc-500">DURASI</span>
-                  <span className="font-bold text-zinc-900">{durationFormatted}</span>
-                </div>
-                {targetMuscles.length > 0 && (
-                  <div className="flex justify-between">
-                    <span className="text-zinc-500">OTOT</span>
-                    <span className="font-bold text-zinc-900 truncate max-w-[65%]">
-                      {targetMuscles.slice(0, 3).join(", ")}
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              <div className="border-t border-dashed border-zinc-400 pt-2.5 space-y-1.5 text-[11px]">
-                <div className="flex justify-between text-[10px] text-zinc-500 font-bold">
-                  <span>GERAKAN</span>
-                  <span>SET / BEBAN</span>
-                </div>
-                {session.exercises.slice(0, 6).map((ex, i) => {
-                  const done = ex.sets.filter((s) => s.completed);
-                  const maxW = Math.max(0, ...done.map((s) => s.weight));
-                  return (
-                    <div key={ex.id} className="flex justify-between gap-2">
-                      <span className="truncate font-semibold text-zinc-900">
-                        {String(i + 1).padStart(2, "0")} {ex.name}
-                      </span>
-                      <span className="shrink-0 font-bold text-zinc-900">
-                        {maxW > 0 ? `${done.length}×${maxW}kg` : `${done.length} SET`}
-                      </span>
+        {/* 9:16 Live Preview Canvas */}
+        <div className="px-5 py-4 flex flex-col items-center">
+          <div
+            className={`relative w-full max-w-[270px] aspect-[9/16] rounded-2xl overflow-hidden border border-white/[0.12] flex flex-col justify-between ${
+              storyTheme === "receipt"
+                ? "bg-[#09090B] p-3"
+                : storyTheme === "transparent"
+                  ? "bg-[#09090B]"
+                  : "bg-[#09090B] p-5"
+            }`}
+          >
+            {/* PREVIEW 1: PETA OTOT (Garmin × PAKAT) */}
+            {storyTheme === "muscle-map" && (
+              <>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="w-6 h-6 rounded-md bg-[#DFFF00] text-black flex items-center justify-center shrink-0">
+                      <BrandLogo className="w-4 h-4" />
                     </div>
-                  );
-                })}
-              </div>
-
-              <div className="border-t border-dashed border-zinc-400 pt-2.5 space-y-1 text-xs">
-                <div className="flex justify-between font-black text-zinc-950">
-                  <span>{isPureBodyweight ? "TOTAL REPETISI" : "ANGKATAN TERBERAT"}</span>
-                  <span>
-                    {isPureBodyweight
-                      ? `${session.totalReps} REPS`
-                      : `${bestLift!.weight} KG × ${bestLift!.reps}`}
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-white leading-tight truncate">
+                        {sessionTitle}
+                      </div>
+                      <div className="text-[10px] font-mono text-zinc-400">{dateStamp}</div>
+                    </div>
+                  </div>
+                  <span className="font-metric text-xs font-black tracking-wider text-[#DFFF00] shrink-0">
+                    PAKAT
                   </span>
                 </div>
-                {funEquivalence && (
-                  <p className="text-[10px] text-zinc-600">{funEquivalence}</p>
-                )}
-              </div>
 
-              {/* Mini Barcode */}
-              <div className="border-t border-dashed border-zinc-400 pt-3 flex flex-col items-center gap-1.5">
-                <div className="flex items-stretch justify-center gap-[2px] h-8 w-full px-6">
-                  {[3, 1, 2, 4, 1, 3, 2, 1, 4, 2, 1, 3, 2, 4, 1, 2, 3, 1, 2, 4, 2, 1, 3].map((w, i) => (
-                    <span
-                      key={i}
-                      className="bg-zinc-900 inline-block"
-                      style={{ width: `${w * 2}px` }}
+                {/* Live Muscle Map Front & Back */}
+                <div className="my-auto py-2 space-y-2">
+                  <div ref={muscleSvgRef} className="w-full px-1">
+                    <MuscleIllustration
+                      selectedMuscles={trainedPrimaryMuscles}
+                      secondaryMuscles={trainedSecondaryMuscles}
+                      onToggleMuscle={() => {}}
+                      interactive={false}
                     />
-                  ))}
+                  </div>
+                  <div className="flex items-center justify-center gap-4 text-[9px] font-mono uppercase tracking-wider text-zinc-400">
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#DFFF00]" />
+                      Utama
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-zinc-400" />
+                      Pendukung
+                    </span>
+                  </div>
                 </div>
-                <span className="text-[9px] tracking-[0.2em] text-zinc-500 uppercase">
-                  LUNAS · KERINGAT TERBAYAR TUNTAS
-                </span>
-              </div>
-            </div>
-          ) : (
-            /* STIKER / EDITORIAL / VOLT PREVIEW */
-            <div
-              className={`rounded-2xl p-5 border ${
-                isVoltPreview ? "border-black/15" : "border-zinc-800"
-              } ${previewBgClass} relative overflow-hidden`}
-            >
-              {storyTheme === "transparent" && bgPhotoUrl && (
-                <>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
+
+                {/* Bottom Garmin-style Metrics */}
+                <div className="space-y-2.5">
+                  <div>
+                    <div className="font-metric text-4xl font-black text-white tabular-nums leading-none">
+                      {clockFormatted}
+                    </div>
+                    <div className="text-[10px] text-zinc-400 mt-0.5">Total Waktu</div>
+                  </div>
+                  <div className="border-t border-white/[0.1] pt-2.5 grid grid-cols-2 gap-3">
+                    <div>
+                      <div className="font-metric text-xl font-extrabold text-white tabular-nums leading-none">
+                        {estimatedCalories} kkal
+                      </div>
+                      <div className="text-[9px] text-zinc-400 mt-0.5">
+                        Est. Kalori · {totalCompletedSets} Set
+                      </div>
+                    </div>
+                    <div>
+                      <div className="font-metric text-xl font-extrabold text-[#DFFF00] tabular-nums leading-none">
+                        {hasWeightedVolume
+                          ? `${totalVolumeKg.toLocaleString("id-ID")} kg`
+                          : `${totalRepsOrSeconds} Rep`}
+                      </div>
+                      <div className="text-[9px] text-zinc-400 mt-0.5">
+                        {hasWeightedVolume ? "Total Volume" : "Total Repetisi"}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* PREVIEW 2: STIKER */}
+            {storyTheme === "transparent" && (
+              <>
+                {bgPhotoUrl ? (
                   <img
                     src={bgPhotoUrl}
-                    alt="Foto latar sementara"
-                    className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+                    alt="Foto latar latihan"
+                    className="absolute inset-0 w-full h-full object-cover"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/35 to-black/80 pointer-events-none" />
-                </>
-              )}
-
-              {/* Top Brand Row */}
-              <div className="relative z-10 space-y-4">
-              <div className="flex items-center justify-between text-[11px] font-mono font-bold">
-                <span className={isVoltPreview ? "text-black" : "text-[#DFFF00]"}>PAKAT</span>
-                <span className={isVoltPreview ? "text-black/65" : "text-zinc-400"}>
-                  {dateLabel.toUpperCase()}
-                </span>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2
-                    className={`font-metric text-2xl sm:text-3xl font-black uppercase leading-none ${
-                      isVoltPreview ? "text-black" : "text-white"
-                    }`}
-                  >
-                    {sessionTitle}
-                  </h2>
-                  {session.prsBroken > 0 && (
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase ${
-                        isVoltPreview
-                          ? "bg-black text-[#DFFF00]"
-                          : "bg-[#DFFF00]/20 text-[#DFFF00] border border-[#DFFF00]/40"
-                      }`}
-                    >
-                      {session.prsBroken} REKOR BARU
-                    </span>
-                  )}
+                ) : (
+                  <div
+                    className="absolute inset-0 opacity-20"
+                    style={{
+                      backgroundImage:
+                        "linear-gradient(45deg, #27272a 25%, transparent 25%), linear-gradient(-45deg, #27272a 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #27272a 75%), linear-gradient(-45deg, transparent 75%, #27272a 75%)",
+                      backgroundSize: "16px 16px",
+                      backgroundPosition: "0 0, 0 8px, 8px -8px, -8px 0px",
+                    }}
+                  />
+                )}
+                <div className="relative z-10 p-4 flex items-center justify-between bg-black/55">
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-5 h-5 rounded bg-[#DFFF00] text-black flex items-center justify-center">
+                      <BrandLogo className="w-3.5 h-3.5" />
+                    </div>
+                    <span className="font-metric text-xs font-black text-white">PAKAT</span>
+                  </div>
+                  <span className="text-[9px] font-mono text-zinc-300">{dateStamp}</span>
                 </div>
 
-                {targetMuscles.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pt-0.5">
-                    {targetMuscles.slice(0, 4).map((muscle) => (
+                <div className="relative z-10 p-4 pt-10 mt-auto bg-black/75 space-y-2.5">
+                  <div>
+                    <div className="text-[9px] font-mono uppercase tracking-wider text-[#DFFF00]">
+                      {sessionTitle}
+                    </div>
+                    <div className="font-metric text-4xl font-black text-white tabular-nums leading-none mt-0.5">
+                      {heroValue}
+                    </div>
+                  </div>
+                  <div className="border-t border-white/20 pt-2 grid grid-cols-3 gap-2">
+                    <div>
+                      <div className="font-metric text-base font-extrabold text-white tabular-nums leading-none">
+                        {clockFormatted}
+                      </div>
+                      <div className="text-[8px] font-mono text-zinc-300 mt-0.5">DURASI</div>
+                    </div>
+                    <div>
+                      <div className="font-metric text-base font-extrabold text-white tabular-nums leading-none">
+                        {totalCompletedSets}
+                      </div>
+                      <div className="text-[8px] font-mono text-zinc-300 mt-0.5">SET</div>
+                    </div>
+                    <div>
+                      <div className="font-metric text-base font-extrabold text-white tabular-nums leading-none">
+                        {completedExercises.length}
+                      </div>
+                      <div className="text-[8px] font-mono text-zinc-300 mt-0.5">GERAKAN</div>
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
+
+            {/* PREVIEW 3: EDITORIAL */}
+            {storyTheme === "editorial" && (
+              <>
+                <div className="flex items-center justify-between border-b border-white/[0.1] pb-2.5">
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-5 h-5 rounded bg-[#DFFF00] text-black flex items-center justify-center">
+                      <BrandLogo className="w-3.5 h-3.5" />
+                    </div>
+                    <span className="font-metric text-xs font-black text-white">PAKAT</span>
+                  </div>
+                  <span className="text-[9px] font-mono text-zinc-500">{dateStamp}</span>
+                </div>
+
+                <div className="space-y-3 my-auto">
+                  <div>
+                    <div className="text-[9px] font-mono text-[#DFFF00] tracking-wider">
+                      01 / {heroLabel}
+                    </div>
+                    <div className="font-metric text-5xl font-black text-white tabular-nums leading-none mt-1">
+                      {heroValue}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 border-y border-white/[0.1] py-2.5 text-left">
+                    <div>
+                      <div className="text-[8px] font-mono text-zinc-500">WAKTU</div>
+                      <div className="font-metric text-base font-bold text-white tabular-nums">
+                        {clockFormatted}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[8px] font-mono text-zinc-500">SET</div>
+                      <div className="font-metric text-base font-bold text-white tabular-nums">
+                        {totalCompletedSets}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[8px] font-mono text-zinc-500">KALORI</div>
+                      <div className="font-metric text-base font-bold text-white tabular-nums">
+                        {estimatedCalories}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 pt-1">
+                    {completedExercises.slice(0, 3).map((ex, i) => {
+                      const doneSets = ex.sets.filter((s) => s.completed);
+                      const maxW = Math.max(0, ...doneSets.map((s) => Number(s.weight) || 0));
+                      return (
+                        <div key={ex.id} className="flex items-baseline justify-between gap-2">
+                          <span className="text-[11px] font-semibold text-white truncate">
+                            <span className="font-mono text-[#DFFF00] mr-1.5">0{i + 1}</span>
+                            {ex.name}
+                          </span>
+                          <span className="text-[10px] font-mono text-zinc-400 shrink-0 tabular-nums">
+                            {maxW > 0 ? `${doneSets.length}×${maxW}kg` : `${doneSets.length} set`}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="text-[9px] font-mono text-zinc-500 tracking-wider">
+                  PAKAT · PADAT &amp; KUAT
+                </div>
+              </>
+            )}
+
+            {/* PREVIEW 4: STRUK GYM */}
+            {storyTheme === "receipt" && (
+              <div className="w-full h-full rounded-xl bg-[#F4F4F0] text-[#111113] p-4 flex flex-col justify-between">
+                <div className="text-center border-b border-dashed border-zinc-400 pb-2.5">
+                  <div className="font-metric text-xl font-black tracking-tight">PAKAT</div>
+                  <div className="text-[9px] font-mono text-zinc-500">
+                    {sessionTitle.toUpperCase()} · {dateStamp}
+                  </div>
+                </div>
+
+                <div className="space-y-2 my-auto py-2">
+                  {completedExercises.slice(0, 5).map((ex) => {
+                    const doneSets = ex.sets.filter((s) => s.completed);
+                    const maxW = Math.max(0, ...doneSets.map((s) => Number(s.weight) || 0));
+                    return (
+                      <div key={ex.id} className="flex items-baseline justify-between gap-2 text-[10px]">
+                        <span className="font-semibold truncate">{ex.name}</span>
+                        <span className="font-mono font-bold shrink-0 tabular-nums">
+                          {maxW > 0 ? `${doneSets.length}x·${maxW}kg` : `${doneSets.length} set`}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="border-t border-dashed border-zinc-400 pt-2.5 space-y-1 text-[10px] font-mono">
+                  <div className="flex justify-between">
+                    <span className="text-zinc-500">WAKTU</span>
+                    <span className="font-bold tabular-nums">{clockFormatted}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-zinc-500">VOLUME</span>
+                    <span className="font-bold tabular-nums">{heroValue}</span>
+                  </div>
+                  <div className="pt-2 flex justify-center gap-0.5">
+                    {Array.from({ length: 24 }).map((_, i) => (
                       <span
-                        key={muscle}
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase ${
-                          isVoltPreview
-                            ? "bg-black/10 text-black"
-                            : "bg-white/10 text-zinc-200 border border-white/10"
-                        }`}
-                      >
-                        {muscle}
-                      </span>
+                        key={i}
+                        className="h-4 bg-[#111113]"
+                        style={{ width: i % 3 === 0 ? "3px" : "1.5px" }}
+                      />
                     ))}
                   </div>
-                )}
-              </div>
-
-              {/* HERO FLEX STAT */}
-              <div className="pt-1 space-y-1">
-                <div
-                  className={`text-[10px] font-mono font-bold uppercase tracking-widest flex items-center gap-1.5 ${
-                    isVoltPreview ? "text-black/65" : "text-zinc-400"
-                  }`}
-                >
-                  <Dumbbell className="w-3.5 h-3.5" />
-                  <span>{isPureBodyweight ? "Total Repetisi Tuntas" : "Angkatan Terberat"}</span>
-                </div>
-                <div className="flex items-baseline gap-2">
-                  <span className="font-metric text-6xl font-black leading-none tracking-tight">
-                    {isPureBodyweight
-                      ? session.totalReps.toLocaleString("id-ID")
-                      : bestLift!.weight}
-                  </span>
-                  <span
-                    className={`font-metric text-2xl font-black ${
-                      isVoltPreview ? "text-black" : "text-[#DFFF00]"
-                    }`}
-                  >
-                    {isPureBodyweight ? "REPS" : "KG"}
-                  </span>
-                </div>
-                <p
-                  className={`text-xs font-semibold ${
-                    isVoltPreview ? "text-black/80" : "text-zinc-200"
-                  }`}
-                >
-                  {isPureBodyweight
-                    ? `Bodyweight Session · ${session.exercises.length} Gerakan`
-                    : `${bestLift!.exerciseName} · ${bestLift!.reps} Reps`}
-                </p>
-                {funEquivalence && (
-                  <p
-                    className={`text-[11px] font-mono font-bold pt-0.5 ${
-                      isVoltPreview ? "text-black/70" : "text-[#DFFF00]"
-                    }`}
-                  >
-                    {funEquivalence}
-                  </p>
-                )}
-              </div>
-
-              {/* 3 Stat Tiles */}
-              <div className="grid grid-cols-3 gap-2">
-                <div
-                  className={`rounded-xl p-2.5 border ${
-                    isVoltPreview
-                      ? "bg-black/10 border-black/15"
-                      : "bg-white/5 border-white/10"
-                  }`}
-                >
-                  <div
-                    className={`text-[9px] font-mono font-bold uppercase flex items-center gap-1 ${
-                      isVoltPreview ? "text-black/65" : "text-zinc-400"
-                    }`}
-                  >
-                    <Clock className="w-3 h-3" /> Durasi
-                  </div>
-                  <div className="font-metric text-xl font-black mt-0.5">{durationFormatted}</div>
-                </div>
-
-                <div
-                  className={`rounded-xl p-2.5 border ${
-                    isVoltPreview
-                      ? "bg-black/10 border-black/15"
-                      : "bg-white/5 border-white/10"
-                  }`}
-                >
-                  <div
-                    className={`text-[9px] font-mono font-bold uppercase flex items-center gap-1 ${
-                      isVoltPreview ? "text-black/65" : "text-zinc-400"
-                    }`}
-                  >
-                    <LayoutGrid className="w-3 h-3" /> Set
-                  </div>
-                  <div className="font-metric text-xl font-black mt-0.5">{totalCompletedSets} SET</div>
-                </div>
-
-                <div
-                  className={`rounded-xl p-2.5 border ${
-                    isVoltPreview
-                      ? "bg-black/10 border-black/15"
-                      : "bg-white/5 border-white/10"
-                  }`}
-                >
-                  <div
-                    className={`text-[9px] font-mono font-bold uppercase flex items-center gap-1 ${
-                      isVoltPreview ? "text-black/65" : "text-zinc-400"
-                    }`}
-                  >
-                    <Activity className="w-3 h-3" /> {avgFormScore !== null ? "AI Form" : "Reps"}
-                  </div>
-                  <div className="font-metric text-xl font-black mt-0.5">
-                    {avgFormScore !== null ? `${avgFormScore}/100` : session.totalReps}
-                  </div>
                 </div>
               </div>
+            )}
+          </div>
 
-              {/* Compact Exercise List */}
-              <div
-                className={`pt-3 border-t ${
-                  isVoltPreview ? "border-black/15" : "border-white/10"
-                } space-y-1.5`}
-              >
-                {session.exercises.slice(0, 4).map((ex) => {
-                  const done = ex.sets.filter((s) => s.completed);
-                  const maxW = Math.max(0, ...done.map((s) => s.weight));
-                  return (
-                    <div key={ex.id} className="flex items-center justify-between text-xs gap-2">
-                      <span className="font-medium truncate">{ex.name}</span>
-                      <span
-                        className={`font-mono font-bold shrink-0 ${
-                          isVoltPreview ? "text-black" : "text-[#DFFF00]"
-                        }`}
-                      >
-                        {maxW > 0 ? `${done.length} set · ${maxW}kg` : `${done.length} set · BW`}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div
-                className={`text-[10px] font-mono uppercase tracking-widest flex items-center justify-between pt-1 ${
-                  isVoltPreview ? "text-black/60" : "text-zinc-500"
-                }`}
-              >
-                <span className="inline-flex items-center gap-1">
-                  <Activity className="w-3 h-3" /> PAKAT
-                </span>
-                <span>FITNESS TRACKER</span>
-              </div>
-              </div>
-            </div>
-          )}
-
-          {statusMessage && (
-            <div className="mt-3 px-3.5 py-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-xs text-emerald-300 text-center font-medium">
-              {statusMessage}
-            </div>
-          )}
+          <p className="text-[11px] text-zinc-400 text-center mt-2.5 max-w-xs">
+            {activeThemeMeta.hint}
+          </p>
         </div>
 
-        {/* Action Buttons */}
-        <div className="p-4 bg-[#080808] flex flex-col gap-2 border-t border-zinc-800/80">
+        {/* Bottom Action Buttons */}
+        <div className="px-5 pb-5 pt-2 space-y-2">
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               disabled={isExporting}
-              onClick={handleShareStory}
-              className="py-3 px-3 rounded-2xl bg-[#DFFF00] hover:bg-[#e8ff4d] disabled:opacity-60 text-black font-metric font-black uppercase text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 transition-colors"
+              onClick={handleDownloadStory}
+              className="h-11 rounded-xl bg-[#DFFF00] hover:bg-[#EAFF4D] disabled:opacity-60 text-black font-metric font-black text-xs uppercase tracking-wider inline-flex items-center justify-center gap-1.5 transition-colors"
             >
-              <Share2 className="w-4 h-4 stroke-[2.5]" />
-              <span>Bagikan Story</span>
+              <Download className="w-4 h-4" />
+              <span>{isExporting ? "Membuat..." : "Unduh PNG"}</span>
             </button>
             <button
               type="button"
               disabled={isExporting}
-              onClick={handleDownloadStory}
-              className="py-3 px-3 rounded-2xl bg-[#15161B] hover:bg-[#1E2028] border border-zinc-700 disabled:opacity-60 text-white font-metric font-bold uppercase text-xs sm:text-sm tracking-wide flex items-center justify-center gap-2 transition-colors"
+              onClick={handleShareStory}
+              className="h-11 rounded-xl bg-[#18181B] hover:bg-zinc-800 disabled:opacity-60 text-white border border-white/[0.1] font-metric font-bold text-xs uppercase tracking-wider inline-flex items-center justify-center gap-1.5 transition-colors"
             >
-              <Download className="w-4 h-4" />
-              <span>Unduh PNG</span>
+              <Share2 className="w-4 h-4 text-[#DFFF00]" />
+              <span>Bagikan</span>
             </button>
           </div>
 
-          {programHref && onGoToProgram ? (
+          {programHref && onGoToProgram && (
             <button
               type="button"
               onClick={onGoToProgram}
-              className="w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-colors"
+              className="w-full h-10 rounded-xl border border-white/[0.1] hover:border-[#DFFF00]/50 text-xs font-semibold text-zinc-300 hover:text-white transition-colors"
             >
-              <Calendar className="w-4 h-4" />
-              <span>Kembali ke Jadwal Program</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-full py-2.5 rounded-2xl bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white font-semibold text-xs transition-colors"
-            >
-              Tutup Ringkasan
+              Kembali ke Jadwal Program
             </button>
           )}
         </div>
+      </div>
     </ResponsiveSheet>
   );
 };

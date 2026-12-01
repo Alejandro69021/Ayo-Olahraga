@@ -53,19 +53,35 @@ interface BodyAnatomyMapProps {
 
 export const MuscleIllustration = ({
   selectedMuscles,
+  secondaryMuscles = [],
   onToggleMuscle,
+  interactive = true,
 }: {
   selectedMuscles: ExerciseAttributeValueEnum[];
+  secondaryMuscles?: ExerciseAttributeValueEnum[];
   onToggleMuscle: (muscle: ExerciseAttributeValueEnum) => void;
   isLoading?: boolean;
+  interactive?: boolean;
 }) => {
   const getMuscleClasses = (muscle: ExerciseAttributeValueEnum) => {
-    const isSelected = selectedMuscles.includes(muscle);
+    const isPrimary = selectedMuscles.includes(muscle);
+    const isSecondary = !isPrimary && secondaryMuscles.includes(muscle);
+    if (!interactive) {
+      return cn(
+        isPrimary
+          ? "fill-[#DFFF00]"
+          : isSecondary
+            ? "fill-[#A1A1AA]"
+            : "fill-[#27272A]",
+      );
+    }
     return cn(
       "cursor-pointer transition-all duration-100 ease-out",
-      isSelected
+      isPrimary
         ? "fill-[#DFFF00]"
-        : "fill-[#1E2333] hover:fill-[#FF5722] group-hover:fill-[#FF5722]",
+        : isSecondary
+          ? "fill-[#A1A1AA]"
+          : "fill-[#1E2333] hover:fill-[#FF5722] group-hover:fill-[#FF5722]",
     );
   };
 
