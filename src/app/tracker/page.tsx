@@ -57,6 +57,10 @@ import {
   WorkoutSessionPayload
 } from "@/lib/offline-storage";
 import {
+  buildBalancedWorkoutList,
+  filterAndSortExercises,
+} from "@/lib/muscle-map";
+import {
   ExerciseTargetSpec,
   formatTrackerTargetLine,
   parseTargets,
@@ -328,14 +332,7 @@ export default function HomePage() {
 
   // Filter exercises matching selected equipment and muscles
   const filteredExercises = useMemo(() => {
-    return EXERCISES_DATABASE.filter((ex) => {
-      const matchesEquipment = selectedEquipments.includes(ex.equipment);
-      const matchesMuscle =
-        selectedMuscles.length === 0 ||
-        selectedMuscles.includes(ex.primaryMuscle) ||
-        ex.secondaryMuscles.some((sm) => selectedMuscles.includes(sm));
-      return matchesEquipment && matchesMuscle;
-    });
+    return filterAndSortExercises(EXERCISES_DATABASE, selectedEquipments, selectedMuscles);
   }, [selectedEquipments, selectedMuscles]);
 
   // Keep routine list populated whenever filtering changes
@@ -346,7 +343,14 @@ export default function HomePage() {
     }
     setProgramTargets((prev) => (Object.keys(prev).length > 0 ? {} : prev));
     if (filteredExercises.length > 0) {
-      setSelectedWorkoutList(filteredExercises.slice(0, 6));
+      setSelectedWorkoutList(
+        buildBalancedWorkoutList(
+          EXERCISES_DATABASE,
+          selectedEquipments,
+          selectedMuscles,
+          6
+        )
+      );
     }
   }, [selectedEquipments, selectedMuscles, filteredExercises]);
 
@@ -584,6 +588,8 @@ export default function HomePage() {
           id: ex.id,
           name: ex.name,
           sets: completedSets,
+          primaryMuscle: ex.primaryMuscle,
+          secondaryMuscles: ex.secondaryMuscles,
         });
       }
     });
@@ -645,6 +651,7 @@ export default function HomePage() {
       totalReps: totalRepsCount,
       prsBroken,
       exercises: sessionExercises,
+      plannedExerciseIds: selectedWorkoutList.map((ex) => ex.id),
       ...(hasProgramMeta
         ? {
             programContext: {

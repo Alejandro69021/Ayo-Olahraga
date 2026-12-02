@@ -17,6 +17,7 @@ import {
 } from "@/components/BodyAnatomyMap";
 import { EXERCISES_DATABASE } from "@/data/exercises";
 import { WorkoutSessionPayload } from "@/lib/offline-storage";
+import { computeTrainedMuscles } from "@/lib/muscle-map";
 
 interface WorkoutSummaryModalProps {
   session: WorkoutSessionPayload | null;
@@ -167,36 +168,11 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
     };
   }, [bgPhotoUrl]);
 
-  // Compute primary & secondary trained muscles from completed exercises
-  const { trainedPrimaryMuscles, trainedSecondaryMuscles } = useMemo(() => {
-    if (!session) {
-      return {
-        trainedPrimaryMuscles: [] as ExerciseAttributeValueEnum[],
-        trainedSecondaryMuscles: [] as ExerciseAttributeValueEnum[],
-      };
-    }
-    const primarySet = new Set<ExerciseAttributeValueEnum>();
-    const secondarySet = new Set<ExerciseAttributeValueEnum>();
-
-    for (const ex of session.exercises) {
-      const hasDone = ex.sets.some((s) => s.completed);
-      if (!hasDone) continue;
-      const meta = EXERCISE_LOOKUP.get(ex.id);
-      if (!meta) continue;
-      primarySet.add(meta.primaryMuscle);
-      for (const sec of meta.secondaryMuscles) {
-        if (!primarySet.has(sec)) secondarySet.add(sec);
-      }
-    }
-
-    // Remove any secondary that is also primary
-    for (const p of primarySet) secondarySet.delete(p);
-
-    return {
-      trainedPrimaryMuscles: Array.from(primarySet),
-      trainedSecondaryMuscles: Array.from(secondarySet),
-    };
-  }, [session]);
+  // Compute primary & secondary trained muscles from completed and planned session exercises
+  const { trainedPrimaryMuscles, trainedSecondaryMuscles } = useMemo(
+    () => computeTrainedMuscles(session, EXERCISE_LOOKUP),
+    [session]
+  );
 
   if (!session) return null;
 

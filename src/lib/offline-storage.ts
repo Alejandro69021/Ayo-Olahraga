@@ -33,7 +33,10 @@ export interface WorkoutSessionPayload {
     id: string;
     name: string;
     sets: LoggedSet[];
+    primaryMuscle?: string;
+    secondaryMuscles?: string[];
   }[];
+  plannedExerciseIds?: string[];
   programContext?: {
     weekIndex: number;
     sessionLabel: string;
