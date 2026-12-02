@@ -85,7 +85,7 @@ const EXISTING_60_MEDIA_AND_COACH: Record<
   },
   "bb-upright-row": {
     videoId: "um3VVzqunPU",
-    formCoach: { ruleSetId: "row", view: "front", cameraTip: "Rekam dari depan setinggi dada agar ketinggian siku dan simetri tarikan barbel terlihat." },
+    formCoach: { ruleSetId: "row", view: "side", cameraTip: "Rekam dari samping serong 45 derajat setinggi dada agar ketinggian siku dan postur punggung terlihat." },
   },
   "bb-floor-press": {
     videoId: "9vYCwtHkWgI",
@@ -103,11 +103,11 @@ const EXISTING_60_MEDIA_AND_COACH: Record<
   },
   "db-arnold-press": {
     videoId: "7ZpqdHYwNPE",
-    formCoach: { ruleSetId: "press-vertical", view: "front", cameraTip: "Rekam dari depan setinggi dada agar rotasi dumbel dan simetri dorongan ke atas terlihat." },
+    formCoach: { ruleSetId: "press-vertical", view: "side", cameraTip: "Rekam dari samping serong 45 derajat setinggi dada agar jalur dorongan vertikal dan punggung netral terlihat." },
   },
   "db-chest-fly": {
     videoId: "UKwkChzThig",
-    formCoach: { ruleSetId: "press-horizontal", view: "front", cameraTip: "Rekam dari arah depan/kaki bangku agar busur bukaan kedua lengan dan simetri dada terlihat." },
+    formCoach: { ruleSetId: "press-horizontal", view: "side", cameraTip: "Rekam dari samping bangku sejajar dada agar rentang gerak dan sudut siku terlihat." },
   },
   "db-decline-press": {
     videoId: "Pf1nDoqx_1A",
@@ -157,11 +157,11 @@ const EXISTING_60_MEDIA_AND_COACH: Record<
   },
   "bw-archer-pushup": {
     videoId: "vwMIA4BVvYc",
-    formCoach: { ruleSetId: "pushup", view: "front", cameraTip: "Rekam dari depan rendah agar pergeseran beban ke satu sisi dan lengan penopang lurus terlihat." },
+    formCoach: { ruleSetId: "pushup", view: "side", cameraTip: "Rekam dari samping serong rendah agar kelurusan pinggul dan kedalaman dada terlihat." },
   },
   "bw-chinup": {
     videoId: "8mryJ3w2S78",
-    formCoach: { ruleSetId: "pull-vertical", view: "front", cameraTip: "Rekam dari depan 2–3 meter agar posisi dagu melewati palang dan badan yang tidak mengayun terlihat." },
+    formCoach: { ruleSetId: "pull-vertical", view: "side", cameraTip: "Rekam dari samping 2-3 meter agar posisi dagu melewati palang dan badan stabil terlihat." },
   },
   "bw-inverted-row": {
     videoId: "EfE7JeD8o6Y",
@@ -181,7 +181,7 @@ const EXISTING_60_MEDIA_AND_COACH: Record<
   },
   "bw-side-plank": {
     videoId: "sKMD_pbNm7w",
-    formCoach: { ruleSetId: "plank", view: "front", cameraTip: "Letakkan HP dekat lantai dari arah depan tubuh agar ketinggian pinggul yang lurus terlihat." },
+    formCoach: { ruleSetId: "plank", view: "side", cameraTip: "Letakkan HP rendah dari samping agar garis lurus bahu, pinggul, dan pergelangan kaki terlihat." },
   },
   "bw-wall-sit": {
     videoId: "cWTZ8Am1Ee0",
@@ -193,7 +193,7 @@ const EXISTING_60_MEDIA_AND_COACH: Record<
   },
   "bw-dead-hang": {
     videoId: "9eY15prKcUY",
-    formCoach: { ruleSetId: "carry", view: "front", cameraTip: "Rekam dari depan 2–3 meter agar seluruh tubuh menggantung lurus dan posisi bahu terlihat." },
+    formCoach: { ruleSetId: "carry", view: "side", cameraTip: "Rekam dari samping 2-3 meter agar seluruh tubuh menggantung lurus dan stabilitas bahu terlihat." },
   },
   "bw-mountain-climbers": {
     videoId: "hZb6jTbCLeE",
@@ -239,7 +239,7 @@ const EXISTING_60_MEDIA_AND_COACH: Record<
   },
   "kb-suitcase-carry": {
     videoId: "BaRMAhD7SP4",
-    formCoach: { ruleSetId: "carry", view: "front", cameraTip: "Rekam dari depan jalur jalan agar tubuh tidak miring ke sisi yang membawa kettlebell." },
+    formCoach: { ruleSetId: "carry", view: "side", cameraTip: "Rekam dari samping serong jalur jalan agar postur tegak dan kestabilan tubuh terlihat." },
   },
   "kb-farmer-walk": {
     videoId: "W5QRG06fFtQ",

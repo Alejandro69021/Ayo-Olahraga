@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  ArrowUpRight,
   Camera,
   Check,
   ChevronDown,
@@ -270,7 +269,7 @@ export default function LandingPage() {
   return (
     <div className="min-h-screen bg-[#09090B] text-zinc-100 selection:bg-[#DFFF00] selection:text-black overflow-x-clip">
       {/* 1. MINIMALIST ARCHITECTURAL NAVBAR (GymLife-inspired) */}
-      <header className="sticky top-0 z-50 bg-[#09090B]/95 border-b border-white/[0.08]">
+      <header className="sticky top-0 z-50 bg-[#09090B] border-b border-white/[0.08]">
         <div className="max-w-7xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2.5 group shrink-0">
             <div className="w-8 h-8 rounded-lg bg-[#DFFF00] text-black flex items-center justify-center">
@@ -314,7 +313,7 @@ export default function LandingPage() {
               href={hasActiveProgram ? "/program" : "/tracker"}
               className="inline-flex items-center gap-2 px-5 h-9 rounded-full bg-[#DFFF00] hover:bg-[#EAFF4D] text-black text-xs sm:text-sm font-bold tracking-tight transition-colors whitespace-nowrap"
             >
-              <span>{hasActiveProgram ? "Lanjut Program" : "Mulai Latihan"}</span>
+              <span>{hasActiveProgram ? "Lanjut Program" : "Buka Aplikasi"}</span>
             </Link>
             <button
               type="button"
@@ -381,19 +380,14 @@ export default function LandingPage() {
                   <span>{hasActiveProgram ? "Buka Tracker" : "Mulai Latihan"}</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
-                <Link
-                  href={hasActiveProgram ? "/program" : "/program/new"}
-                  className="inline-flex items-center gap-2 px-6 h-12 rounded-full border border-white/[0.14] hover:border-white/30 text-sm font-semibold text-white transition-colors"
-                >
-                  <span>{hasActiveProgram ? "Lanjut Program Aktif" : "Buat Program 5 Minggu"}</span>
-                </Link>
-                <Link
-                  href="/demo"
-                  className="inline-flex items-center gap-1.5 px-3 h-12 text-xs font-mono uppercase tracking-wider text-zinc-400 hover:text-[#DFFF00] transition-colors"
-                >
-                  <span>Mode Demo</span>
-                  <ArrowUpRight className="w-3.5 h-3.5" />
-                </Link>
+                {!hasActiveProgram && (
+                  <Link
+                    href="/program/new"
+                    className="inline-flex items-center gap-2 px-6 h-12 rounded-full border border-white/[0.14] hover:border-white/30 text-sm font-semibold text-white transition-colors"
+                  >
+                    <span>Buat Program 5 Minggu</span>
+                  </Link>
+                )}
               </div>
 
               {/* Clean Numeric Strip */}

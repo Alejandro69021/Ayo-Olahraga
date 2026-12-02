@@ -411,7 +411,7 @@ export const EXTRA_EXERCISES_205: ExerciseDetail[] = [
     breathing: "Tarik napas saat turun, hembuskan saat mendorong berdiri.",
     mistake: "Lutut roboh ke arah dalam saat mendorong naik.",
     proTip: "Remas otot glutes kuat di posisi puncak tanpa mendorong pinggang terlalu maju.",
-    formCoach: { ruleSetId: "squat", view: "front", cameraTip: "Rekam dari depan agar bukaan lutut terlihat jelas." },
+    formCoach: { ruleSetId: "squat", view: "side", cameraTip: "Rekam dari samping serong agar kedalaman squat dan sudut punggung terlihat jelas." },
   }),
   makeVerified({
     id: "db-incline-y-raise",
@@ -560,6 +560,7 @@ export const EXTRA_EXERCISES_205: ExerciseDetail[] = [
     secondaryMuscles: [M.QUADRICEPS, M.SHOULDERS],
     secondaryMuscleNames: ["Hip Flexors", "Bahu"],
     difficulty: "Menengah",
+    trackingMode: "time",
     videoId: "tWZBamV2tjc",
     summary: "Ayunan dinamis dari posisi hollow body untuk membangun kekuatan core solid ala atlet senam.",
     setup: "Berbaring telentang, tekan punggung bawah rapat ke lantai, angkat bahu serta kedua kaki lurus melayang.",
@@ -579,6 +580,7 @@ export const EXTRA_EXERCISES_205: ExerciseDetail[] = [
     secondaryMuscles: [M.SHOULDERS, M.TRAPS, M.GLUTES],
     secondaryMuscleNames: ["Bahu Belakang", "Traps", "Glutes"],
     difficulty: "Pemula",
+    trackingMode: "time",
     videoId: "0qLP2RNKX4A",
     summary: "Gerakan tengkurap melingkarkan lengan untuk memperbaiki bahu bungkuk dan memperkuat punggung atas.",
     setup: "Berbaring tengkurap di matras dengan dahi sedikit melayang, lengan lurus di samping paha.",
@@ -664,7 +666,7 @@ export const EXTRA_EXERCISES_205: ExerciseDetail[] = [
     breathing: "Tarik napas dan kencangkan perut sebelum mendorong, hembuskan saat naik.",
     mistake: "Genggaman kendur sehingga bola kettlebell miring ke pergelangan tangan.",
     proTip: "Gunakan beban ringan (4–12 kg) untuk mengunci jalur dorongan yang presisi.",
-    formCoach: { ruleSetId: "press-vertical", view: "front", cameraTip: "Rekam dari depan agar keseimbangan vertikal terlihat." },
+    formCoach: { ruleSetId: "press-vertical", view: "side", cameraTip: "Rekam dari samping serong agar jalur dorongan vertikal dan kunci core terlihat." },
   }),
   makeVerified({
     id: "kb-figure-8-pass",
@@ -721,7 +723,7 @@ export const EXTRA_EXERCISES_205: ExerciseDetail[] = [
     breathing: "Tarik napas saat turun ke samping, hembuskan saat mendorong ke tengah.",
     mistake: "Tumit kaki tumpuan terangkat dari lantai.",
     proTip: "Kettlebell di depan dada bertindak sebagai penyeimbang agar dada tetap tegak.",
-    formCoach: { ruleSetId: "split", view: "front", cameraTip: "Rekam dari depan agar perpindahan sisi terlihat." },
+    formCoach: { ruleSetId: "split", view: "side", cameraTip: "Rekam dari samping serong agar kedalaman pinggul dan sudut lutut terlihat jelas." },
   }),
   makeVerified({
     id: "kb-rack-march",
@@ -741,7 +743,7 @@ export const EXTRA_EXERCISES_205: ExerciseDetail[] = [
     breathing: "Bernapas pendek dan teratur di balik perut yang tetap kencang.",
     mistake: "Tubuh condong ke belakang atau pinggul miring saat mengangkat satu kaki.",
     proTip: "Tahan jeda 1 detik di puncak setiap angkatan lutut untuk menantang keseimbangan core.",
-    formCoach: { ruleSetId: "carry", view: "front", cameraTip: "Rekam dari depan agar kesejajaran pinggul dan bahu terlihat jelas." },
+    formCoach: { ruleSetId: "carry", view: "side", cameraTip: "Rekam dari samping jalur gerak agar postur tegak dan angkatan lutut terlihat jelas." },
   }),
   makeVerified({
     id: "kb-single-floor-press",
@@ -779,7 +781,7 @@ export const EXTRA_EXERCISES_205: ExerciseDetail[] = [
     breathing: "Tarik napas dan kunci perut sebelum mengangkat, hembuskan di puncak.",
     mistake: "Bahu condong miring ke sisi beban.",
     proTip: "Kepalkan tangan yang bebas ke samping untuk menjaga ketegangan tubuh seimbang.",
-    formCoach: { ruleSetId: "hinge", view: "front", cameraTip: "Rekam dari depan agar simetri bahu terlihat." },
+    formCoach: { ruleSetId: "hinge", view: "side", cameraTip: "Rekam dari samping serong agar lipatan pinggul dan punggung netral terlihat." },
   }),
   makeVerified({
     id: "kb-offset-split-squat",
@@ -1028,6 +1030,6 @@ export const EXTRA_EXERCISES_205: ExerciseDetail[] = [
     breathing: "Hembuskan napas kuat saat menggulung ke atas, tarik napas saat turun.",
     mistake: "Menarik leher ke depan alih-alih menggulung tulang rusuk ke arah pinggul.",
     proTip: "Jaga punggung bawah tetap menempel lantai agar fokus 100% pada otot perut.",
-    formCoach: { ruleSetId: "plank", view: "side", cameraTip: "Rekam dari samping sejajar matras." },
+    formCoach: { ruleSetId: "hanging-core", view: "side", cameraTip: "Rekam dari samping sejajar matras." },
   }),
 ];

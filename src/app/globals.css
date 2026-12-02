@@ -87,9 +87,11 @@ input[type="range"]::-moz-range-thumb {
   cursor: pointer;
 }
 
-/* Smooth anchor scrolling */
+/* Smooth anchor scrolling & lock dark surface against browser Force Dark / transparency bleed */
 html {
   scroll-behavior: smooth;
+  background-color: #09090B;
+  color-scheme: dark;
 }
 
 /* Landing page ticker */

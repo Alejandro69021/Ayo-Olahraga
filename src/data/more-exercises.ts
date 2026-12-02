@@ -322,7 +322,7 @@ export const MORE_EXERCISES: ExerciseDetail[] = [
     breathing: "Tarik napas saat turun, hembuskan napas saat berdiri.",
     mistake: "Lutut jatuh ke dalam atau dada terlalu membungkuk ke depan.",
     proTip: "Remas bokong kuat saat kembali berdiri di posisi atas.",
-    formCoach: { ruleSetId: "squat", view: "front", cameraTip: "Rekam dari depan setinggi pinggul agar arah bukaan lutut dan kedalaman squat terlihat." },
+    formCoach: { ruleSetId: "squat", view: "side", cameraTip: "Rekam dari samping serong setinggi pinggul agar kedalaman squat dan sudut punggung terlihat." },
   }),
   buildVerifiedExercise({
     id: "db-reverse-lunge",
@@ -615,7 +615,7 @@ export const MORE_EXERCISES: ExerciseDetail[] = [
     breathing: "Tarik napas saat turun, hembuskan saat berdiri.",
     mistake: "Lutut mengarah ke dalam atau punggung membungkuk ke depan.",
     proTip: "Dorong lutut ke luar searah jari kaki sepanjang gerakan.",
-    formCoach: { ruleSetId: "squat", view: "front", cameraTip: "Rekam dari depan setinggi pinggul agar arah lutut dan kedalaman squat terlihat." },
+    formCoach: { ruleSetId: "squat", view: "side", cameraTip: "Rekam dari samping serong setinggi pinggul agar kedalaman squat dan sudut punggung terlihat." },
   }),
   buildVerifiedExercise({
     id: "kb-walking-lunge",
@@ -830,7 +830,7 @@ export const MORE_EXERCISES: ExerciseDetail[] = [
     breathing: "Tarik napas saat turun, hembuskan napas saat berdiri.",
     mistake: "Lutut mengarah ke dalam saat mendorong naik.",
     proTip: "Jaga kedua tumit menapak penuh dan dorong lutut searah jari kaki.",
-    formCoach: { ruleSetId: "squat", view: "front", cameraTip: "Rekam dari depan setinggi pinggul agar arah lutut dan kedalaman squat terlihat jelas." },
+    formCoach: { ruleSetId: "squat", view: "side", cameraTip: "Rekam dari samping serong setinggi pinggul agar kedalaman squat dan sudut punggung terlihat." },
   }),
   buildVerifiedExercise({
     id: "plate-reverse-lunge",
@@ -906,7 +906,7 @@ export const MORE_EXERCISES: ExerciseDetail[] = [
     breathing: "Hembuskan napas saat menarik naik, tarik napas saat menurunkan.",
     mistake: "Menarik pelat terlalu tinggi sampai bahu terasa terjepit.",
     proTip: "Cukup tarik hingga setinggi dada dengan siku sedikit di atas pergelangan.",
-    formCoach: { ruleSetId: "row", view: "front", cameraTip: "Rekam dari depan setinggi dada agar ketinggian dan simetri kedua siku terlihat." },
+    formCoach: { ruleSetId: "row", view: "side", cameraTip: "Rekam dari samping serong setinggi dada agar ketinggian siku dan postur punggung terlihat." },
   }),
   buildVerifiedExercise({
     id: "plate-woodchop",

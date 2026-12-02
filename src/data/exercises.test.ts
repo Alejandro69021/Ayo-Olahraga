@@ -36,6 +36,21 @@ describe("EXERCISES_DATABASE catalog integrity", () => {
       const matched = getRuleSetForExercise(ex.id);
       expect(matched, `Exercise ${ex.id} is not registered in ALL_RULESETS`).not.toBeNull();
       expect(matched?.id, `RuleSet mismatch for ${ex.id}`).toBe(ex.formCoach?.ruleSetId);
+      if (matched && matched.view !== "any" && ex.formCoach?.view) {
+        expect(
+          ex.formCoach.view,
+          `Camera view mismatch for ${ex.id}: formCoach.view=${ex.formCoach.view} vs RuleSet(${matched.id}).view=${matched.view}`
+        ).toBe(matched.view);
+      }
+      if (matched && ex.formCoach?.cameraTip) {
+        const tip = ex.formCoach.cameraTip.toLowerCase();
+        if (matched.view === "side") {
+          expect(tip, `cameraTip conflict for side-view ${ex.id}`).not.toMatch(/dari depan/);
+        }
+        if (matched.view === "front") {
+          expect(tip, `cameraTip conflict for front-view ${ex.id}`).not.toMatch(/dari samping/);
+        }
+      }
     }
   });
 
