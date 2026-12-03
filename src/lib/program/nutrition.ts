@@ -13,15 +13,16 @@ export interface ProteinGramRange {
 }
 
 /**
- * Panduan protein umum berbasis berat badan per hari.
- * Sumber kisaran protein: ISSN Position Stand: protein and exercise, 2017 (JISSN 14:20).
+ * Panduan protein harian berbasis berat badan per tujuan latihan.
+ * Sumber kisaran protein: ISSN Position Stand: protein and exercise (Jäger et al., 2017),
+ * Morton et al. (2018, BJSM), dan Helms et al. (2014) untuk retensi otot saat defisit.
  */
 export const NUTRITION_CONFIG = {
   proteinPerKg: {
-    otot: [1.4, 2.0],
-    kekuatan: [1.4, 2.0],
-    umum: [1.4, 2.0],
-    diet: [1.4, 2.0],
+    otot: [1.6, 2.2],
+    kekuatan: [1.6, 2.2],
+    umum: [1.2, 1.6],
+    diet: [1.8, 2.4],
   } satisfies Record<Goal, readonly [number, number]>,
   energyDirection: {
     otot: "surplus ringan",

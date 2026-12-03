@@ -8,6 +8,7 @@ import {
   ALL_MUSCLES,
   GOAL_LABEL_ID,
   MUSCLE_CLASS,
+  MUSCLE_LABEL_ID,
   PROGRAM_CONFIG,
   SPLIT_TEMPLATES,
   type EquipmentId,
@@ -68,19 +69,61 @@ function getExerciseContributions(
   return contributions;
 }
 
-function estimateSessionMinutes(exercises: PlannedExercise[]): number {
+function getRestSecondsForExercise(
+  meta: ExerciseMeta,
+  goal: UserProfile["goal"]
+): number {
+  const preset = PROGRAM_CONFIG.goals[goal];
+  if (meta.role !== "main") {
+    return preset.restAccessorySeconds;
+  }
+  // Istirahat panjang 180 dtk pada goal Kekuatan khusus untuk compound berat (strengthFriendly);
+  // gerakan main ringan/bodyweight cukup maksimal 120 dtk agar sesi efisien.
+  if (goal === "kekuatan" && !meta.strengthFriendly) {
+    return Math.min(preset.restMainSeconds, 120);
+  }
+  return preset.restMainSeconds;
+}
+
+function getMinutesPerSetForExercise(
+  exerciseId: string,
+  goal?: UserProfile["goal"]
+): number {
+  const meta = EXERCISE_META[exerciseId];
+  if (!meta) return 0;
+  const baseMin = PROGRAM_CONFIG.minutesPerSet[meta.role];
+  if (!goal) return baseMin;
+  const restSec = getRestSecondsForExercise(meta, goal);
+  // Eksekusi 1 set (~35–40 detik) + waktu istirahat per tujuan latihan
+  const restAwareMin = (restSec + 35) / 60;
+  return Math.max(baseMin, Math.round(restAwareMin * 10) / 10);
+}
+
+export function estimateSessionDurationMinutes(
+  exercises: PlannedExercise[],
+  goal?: UserProfile["goal"]
+): number {
   let total = PROGRAM_CONFIG.warmupMinutes;
   for (const ex of exercises) {
-    const meta = EXERCISE_META[ex.exerciseId];
-    if (!meta) continue;
-    total += ex.sets * PROGRAM_CONFIG.minutesPerSet[meta.role];
+    total += ex.sets * getMinutesPerSetForExercise(ex.exerciseId, goal);
+  }
+  return Math.round(total);
+}
+
+function estimateSessionMinutes(
+  exercises: PlannedExercise[],
+  goal?: UserProfile["goal"]
+): number {
+  let total = PROGRAM_CONFIG.warmupMinutes;
+  for (const ex of exercises) {
+    total += ex.sets * getMinutesPerSetForExercise(ex.exerciseId, goal);
   }
   return total;
 }
 
 function getRirForWeek(profile: UserProfile, weekIndex: number, isDeload: boolean): number {
   const [rirLow, rirHigh] = PROGRAM_CONFIG.goals[profile.goal].rirTarget;
-  if (isDeload) return rirHigh;
+  if (isDeload) return PROGRAM_CONFIG.deloadRir;
   const accumWeeks = Math.max(1, PROGRAM_CONFIG.mesocycleWeeks - 1);
   if (accumWeeks === 1) return rirLow;
   const progress = (weekIndex - 1) / (accumWeeks - 1);
@@ -104,10 +147,7 @@ function buildPlannedExercise(
     ? goalPreset.mainRepOverride!
     : meta.repRange;
 
-  const restSeconds =
-    meta.role === "main"
-      ? goalPreset.restMainSeconds
-      : goalPreset.restAccessorySeconds;
+  const restSeconds = getRestSecondsForExercise(meta, profile.goal);
 
   return {
     exerciseId: ex.id,
@@ -143,21 +183,32 @@ function sortSessionExercises(exercises: PlannedExercise[]): PlannedExercise[] {
  * Pengurutan kandidat gerakan deterministik per otot:
  * (1) role "main" sebelum non-main (aksesori/skill/finisher)
  * (2) belum terpakai di sesi lain dalam minggu ini (variasi sesi A vs B)
- * (3) untuk Menengah/Lanjutan: alat selain "bodyweight" milik pengguna sebelum "bodyweight"; Pemula: tanpa preferensi alat
- * (4) bila goal "kekuatan": utamakan strengthFriendly
- * (5) skillDemand lebih rendah dulu
- * (6) id sebagai pemutus terakhir
+ * (3) utamakan alat eksternal yang dipilih pengguna di wizard (termasuk untuk Pemula)
+ * (4) hindari penumpukan beban aksial/kelelahan tinggi (fatigue 3) berlebih dalam satu sesi
+ * (5) bila goal "kekuatan": utamakan strengthFriendly
+ * (6) skillDemand lebih rendah dulu
+ * (7) id sebagai pemutus terakhir
  */
 function pickCandidateForMuscle(
   pool: ExerciseDetail[],
   profile: UserProfile,
-  usageCount: Map<string, number>
+  usageCount: Map<string, number>,
+  sessionExercises: readonly PlannedExercise[] = []
 ): ExerciseDetail {
   const ownedExternal = new Set<EquipmentId>(
     profile.equipment.filter((eq) => eq !== "bodyweight")
   );
-  const preferExternal = profile.level !== "Pemula";
+  const preferExternal = ownedExternal.size > 0;
   const preferStrength = PROGRAM_CONFIG.goals[profile.goal].preferStrengthFriendly;
+
+  const highFatigueCount = sessionExercises.filter(
+    (p) => (EXERCISE_META[p.exerciseId]?.systemicFatigue ?? 1) >= 3
+  ).length;
+  const avoidMoreHighFatigue =
+    highFatigueCount >= PROGRAM_CONFIG.maxHighFatiguePerSession;
+  const usedPatternsInSession = new Set(
+    sessionExercises.map((p) => EXERCISE_META[p.exerciseId]?.pattern)
+  );
 
   const sorted = [...pool].sort((a, b) => {
     const metaA = EXERCISE_META[a.id];
@@ -168,35 +219,91 @@ function pickCandidateForMuscle(
     const mainB = metaB.role === "main" ? 0 : 1;
     if (mainA !== mainB) return mainA - mainB;
 
-    // Variasi antar sesi A & B dalam satu minggu
+    // (2) Variasi antar sesi A & B dalam satu minggu
     const useA = usageCount.get(a.id) ?? 0;
     const useB = usageCount.get(b.id) ?? 0;
     if (useA !== useB) return useA - useB;
 
-    // (2) Untuk Menengah/Lanjutan, utamakan alat selain "bodyweight" yang dimiliki pengguna
+    // (3) Utamakan alat yang dipilih pengguna di wizard sebelum fallback bodyweight
     if (preferExternal) {
       const extA = ownedExternal.has(a.equipment) ? 0 : 1;
       const extB = ownedExternal.has(b.equipment) ? 0 : 1;
       if (extA !== extB) return extA - extB;
     }
 
-    // Prioritaskan strengthFriendly untuk goal kekuatan
+    // (4) Batasi gerakan berkelelahan sistemik/aksial tinggi (fatigue 3) per sesi
+    if (avoidMoreHighFatigue) {
+      const heavyA = metaA.systemicFatigue >= 3 ? 1 : 0;
+      const heavyB = metaB.systemicFatigue >= 3 ? 1 : 0;
+      if (heavyA !== heavyB) return heavyA - heavyB;
+    }
+
+    // (5) Utamakan pola gerak yang belum dipakai di sesi ini (hindari duplikasi pola)
+    const dupPatA = usedPatternsInSession.has(metaA.pattern) ? 1 : 0;
+    const dupPatB = usedPatternsInSession.has(metaB.pattern) ? 1 : 0;
+    if (dupPatA !== dupPatB) return dupPatA - dupPatB;
+
+    // (6) Prioritaskan strengthFriendly untuk goal kekuatan
     if (preferStrength) {
       const strA = metaA.strengthFriendly ? 0 : 1;
       const strB = metaB.strengthFriendly ? 0 : 1;
       if (strA !== strB) return strA - strB;
     }
 
-    // (3) skillDemand lebih rendah dulu
+    // (7) skillDemand lebih rendah dulu
     if (metaA.skillDemand !== metaB.skillDemand) {
       return metaA.skillDemand - metaB.skillDemand;
     }
 
-    // (4) id sebagai pemutus terakhir
+    // (8) id sebagai pemutus terakhir
     return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   });
 
   return sorted[0];
+}
+
+const UPPER_MUSCLES = new Set<MuscleKey>([
+  "CHEST",
+  "BACK",
+  "SHOULDERS",
+  "BICEPS",
+  "TRICEPS",
+  "FOREARMS",
+  "TRAPS",
+]);
+
+function buildEffectiveTemplates(profile: UserProfile): Array<{ label: string; muscles: MuscleKey[] }> {
+  const base = SPLIT_TEMPLATES[profile.daysPerWeek].map((tpl) => ({
+    label: tpl.label,
+    muscles: [...tpl.muscles],
+  }));
+
+  // Pastikan otot prioritas yang tidak ada di template split standar tetap disisipkan ke sesi yang sesuai
+  for (const prio of profile.priorityMuscles) {
+    if (base.some((tpl) => tpl.muscles.includes(prio))) continue;
+
+    const isUpper = UPPER_MUSCLES.has(prio);
+    const matchingSessions = base.filter((tpl) => {
+      const lbl = tpl.label.toLowerCase();
+      if (lbl.includes("full body")) return true;
+      if (isUpper) {
+        if (prio === "TRAPS" || prio === "FOREARMS" || prio === "BICEPS" || prio === "BACK") {
+          return lbl.includes("pull") || lbl.includes("upper");
+        }
+        return lbl.includes("push") || lbl.includes("upper");
+      }
+      return lbl.includes("lower") || lbl.includes("legs");
+    });
+
+    const targets = matchingSessions.length > 0 ? matchingSessions : [base[0]];
+    for (const target of targets.slice(0, 2)) {
+      if (!target.muscles.includes(prio)) {
+        target.muscles.push(prio);
+      }
+    }
+  }
+
+  return base;
 }
 
 function buildDeterministicPlanId(profile: UserProfile): string {
@@ -219,7 +326,7 @@ function buildDeterministicPlanId(profile: UserProfile): string {
 }
 
 export function generatePlan(profile: UserProfile): ProgramPlan {
-  const templates = SPLIT_TEMPLATES[profile.daysPerWeek];
+  const templates = buildEffectiveTemplates(profile);
   const exerciseById = new Map<string, ExerciseDetail>(
     EXERCISES_DATABASE.map((ex) => [ex.id, ex])
   );
@@ -301,7 +408,7 @@ export function generatePlan(profile: UserProfile): ProgramPlan {
 
   const recordLimitedVolume = (muscle: MuscleKey, sessionLabel: string) => {
     limitedVolumeWarnings.add(
-      `Volume ${muscle} di sesi ${sessionLabel} lebih rendah dari target karena pilihan gerakan terbatas`
+      `Volume ${MUSCLE_LABEL_ID[muscle]} pada sesi ${sessionLabel} disesuaikan dengan batas durasi dan variasi alat Anda.`
     );
   };
 
@@ -322,6 +429,16 @@ export function generatePlan(profile: UserProfile): ProgramPlan {
     let pool = candidates.filter(
       (ex) => ex.primaryMuscle === muscle && !pickedInSessionSet[sIdx].has(ex.id)
     );
+    // Fallback aman rantai posterior: bila HAMSTRINGS kosong (mis. karena keluhan punggung bawah),
+    // gunakan gerakan bridge ramah lumbal yang turut mengaktifkan hamstring.
+    if (pool.length === 0 && muscle === "HAMSTRINGS") {
+      pool = candidates.filter(
+        (ex) =>
+          EXERCISE_META[ex.id].pattern === "bridge" &&
+          ex.secondaryMuscles.includes("HAMSTRINGS" as never) &&
+          !pickedInSessionSet[sIdx].has(ex.id)
+      );
+    }
     if (pool.length === 0) return;
 
     if (
@@ -346,7 +463,7 @@ export function generatePlan(profile: UserProfile): ProgramPlan {
     const hasMain = pool.some((ex) => EXERCISE_META[ex.id].role === "main");
     if (requireMainRole && !hasMain) return;
 
-    const chosen = pickCandidateForMuscle(pool, profile, usageCount);
+    const chosen = pickCandidateForMuscle(pool, profile, usageCount, sessionPickedExercises[sIdx]);
     sessionSlotDone[sIdx].add(muscle);
 
     // Tetapkan set awal sebesar minSetsPerExercise bila muat di batas sesi & cap
@@ -383,10 +500,9 @@ export function generatePlan(profile: UserProfile): ProgramPlan {
     const fittingPool = candidates.filter((ex) => {
       if (ex.primaryMuscle !== muscle) return false;
       if (pickedInSessionSet[sIdx].has(ex.id)) return false;
-      const role = EXERCISE_META[ex.id].role;
       if (
-        estimateSessionMinutes(exercises) +
-          minSets * PROGRAM_CONFIG.minutesPerSet[role] >
+        estimateSessionMinutes(exercises, profile.goal) +
+          minSets * getMinutesPerSetForExercise(ex.id, profile.goal) >
         profile.sessionMinutes
       ) {
         return false;
@@ -408,7 +524,8 @@ export function generatePlan(profile: UserProfile): ProgramPlan {
     const chosen = pickCandidateForMuscle(
       distinctPool.length > 0 ? distinctPool : fittingPool,
       profile,
-      usageCount
+      usageCount,
+      exercises
     );
     applySets(chosen, sessionEff, minSets);
     pickedInSessionSet[sIdx].add(chosen.id);
@@ -438,10 +555,9 @@ export function generatePlan(profile: UserProfile): ProgramPlan {
           const ex = exerciseById.get(planned.exerciseId);
           if (!ex || ex.primaryMuscle !== muscle) return;
 
-          const meta = EXERCISE_META[planned.exerciseId];
           if (
-            estimateSessionMinutes(exercises) +
-              PROGRAM_CONFIG.minutesPerSet[meta.role] >
+            estimateSessionMinutes(exercises, profile.goal) +
+              getMinutesPerSetForExercise(planned.exerciseId, profile.goal) >
             profile.sessionMinutes
           ) {
             return;
@@ -493,10 +609,14 @@ export function generatePlan(profile: UserProfile): ProgramPlan {
 
   // Tambah aksesori bahu samping/belakang (delt-raise / rear-delt) di sesi bertemplat SHOULDERS, variasi antar sesi
   const deltRaisePool = candidates.filter(
-    (ex) => EXERCISE_META[ex.id].pattern === "delt-raise"
+    (ex) =>
+      ex.primaryMuscle === "SHOULDERS" &&
+      EXERCISE_META[ex.id].pattern === "delt-raise"
   );
   const rearDeltPool = candidates.filter(
-    (ex) => EXERCISE_META[ex.id].pattern === "rear-delt"
+    (ex) =>
+      ex.primaryMuscle === "SHOULDERS" &&
+      EXERCISE_META[ex.id].pattern === "rear-delt"
   );
 
   if (deltRaisePool.length > 0 || rearDeltPool.length > 0) {
@@ -528,34 +648,51 @@ export function generatePlan(profile: UserProfile): ProgramPlan {
       const availableFallback = fallbackPool.filter(
         (ex) => !pickedInSessionSet[sIdx].has(ex.id)
       );
-      const chosenPool =
-        availablePrimary.length > 0 ? availablePrimary : availableFallback;
-      if (chosenPool.length === 0) {
+      const allOrderedCandidates = [...availablePrimary, ...availableFallback];
+      if (allOrderedCandidates.length === 0) {
         shoulderSessionOrder += 1;
         return;
       }
 
-      const accEx = pickCandidateForMuscle(chosenPool, profile, usageCount);
-      const accRole = EXERCISE_META[accEx.id].role;
-      const accMinutes = minSets * PROGRAM_CONFIG.minutesPerSet[accRole];
-
+      // Pilih kandidat aksesori bahu yang muat terhadap cap otot sekunder; utamakan pool utama
       const existingIdx = exercises.findIndex(
         (planned) => exerciseById.get(planned.exerciseId)?.primaryMuscle === "SHOULDERS"
       );
+      const pickFittingAcc = (pool: ExerciseDetail[]): ExerciseDetail | null => {
+        const remaining = [...pool];
+        while (remaining.length > 0) {
+          const cand = pickCandidateForMuscle(remaining, profile, usageCount, exercises);
+          if (canApplySets(cand, sessionEff, minSets)) return cand;
+          const idxToRemove = remaining.findIndex((x) => x.id === cand.id);
+          if (idxToRemove >= 0) remaining.splice(idxToRemove, 1);
+        }
+        return null;
+      };
+
+      const accEx =
+        pickFittingAcc(availablePrimary) ??
+        pickFittingAcc(availableFallback) ??
+        pickCandidateForMuscle(
+          availablePrimary.length > 0 ? availablePrimary : availableFallback,
+          profile,
+          usageCount,
+          exercises
+        );
+      const accMinutes = minSets * getMinutesPerSetForExercise(accEx.id, profile.goal);
 
       if (existingIdx !== -1) {
         const existingPlanned = exercises[existingIdx];
         const existingEx = exerciseById.get(existingPlanned.exerciseId)!;
-        const existingRole = EXERCISE_META[existingPlanned.exerciseId].role;
+        const existingMinPerSet = getMinutesPerSetForExercise(existingPlanned.exerciseId, profile.goal);
+        const accMinPerSet = getMinutesPerSetForExercise(accEx.id, profile.goal);
 
         if (existingPlanned.sets >= 2 * minSets) {
           // Ambil minSets langsung dari gerakan SHOULDERS di sesi ini
           applySets(existingEx, sessionEff, -minSets);
-          const timeDelta =
-            accMinutes - minSets * PROGRAM_CONFIG.minutesPerSet[existingRole];
+          const timeDelta = accMinutes - minSets * existingMinPerSet;
           if (
             canApplySets(accEx, sessionEff, minSets) &&
-            estimateSessionMinutes(exercises) + timeDelta <= profile.sessionMinutes
+            estimateSessionMinutes(exercises, profile.goal) + timeDelta <= profile.sessionMinutes
           ) {
             existingPlanned.sets -= minSets;
             applySets(accEx, sessionEff, minSets);
@@ -571,9 +708,9 @@ export function generatePlan(profile: UserProfile): ProgramPlan {
           if (reduceExisting > 0) applySets(existingEx, sessionEff, -reduceExisting);
           const keepBothFits =
             canApplySets(accEx, sessionEff, minSets) &&
-            estimateSessionMinutes(exercises) +
+            estimateSessionMinutes(exercises, profile.goal) +
               accMinutes -
-              reduceExisting * PROGRAM_CONFIG.minutesPerSet[existingRole] <=
+              reduceExisting * existingMinPerSet <=
               profile.sessionMinutes;
 
           if (keepBothFits) {
@@ -587,11 +724,11 @@ export function generatePlan(profile: UserProfile): ProgramPlan {
             const swapSets = Math.max(minSets, Math.min(maxSetsPerEx, existingPlanned.sets));
             applySets(existingEx, sessionEff, -existingPlanned.sets);
             const swapTimeDelta =
-              swapSets * PROGRAM_CONFIG.minutesPerSet[accRole] -
-              existingPlanned.sets * PROGRAM_CONFIG.minutesPerSet[existingRole];
+              swapSets * accMinPerSet -
+              existingPlanned.sets * existingMinPerSet;
             if (
               canApplySets(accEx, sessionEff, swapSets) &&
-              estimateSessionMinutes(exercises) + swapTimeDelta <= profile.sessionMinutes
+              estimateSessionMinutes(exercises, profile.goal) + swapTimeDelta <= profile.sessionMinutes
             ) {
               applySets(accEx, sessionEff, swapSets);
               pickedInSessionSet[sIdx].delete(existingPlanned.exerciseId);
@@ -610,7 +747,7 @@ export function generatePlan(profile: UserProfile): ProgramPlan {
         }
       } else if (
         canApplySets(accEx, sessionEff, minSets) &&
-        estimateSessionMinutes(exercises) + accMinutes <= profile.sessionMinutes
+        estimateSessionMinutes(exercises, profile.goal) + accMinutes <= profile.sessionMinutes
       ) {
         applySets(accEx, sessionEff, minSets);
         pickedInSessionSet[sIdx].add(accEx.id);
@@ -622,30 +759,16 @@ export function generatePlan(profile: UserProfile): ProgramPlan {
     });
   }
 
-  // Langkah 5 & Masalah 1: pangkas durasi berlebih & pastikan non-deload >= minSetsPerExercise via urutan (a), (b), (c)
+  // Langkah 5 & Masalah 1: pangkas durasi berlebih secara proporsional & pastikan non-deload >= minSetsPerExercise
   const enforceSessionConstraints = (
     exercises: PlannedExercise[],
     sessionEffective: Record<MuscleKey, number>
   ) => {
     while (
       exercises.length > 0 &&
-      estimateSessionMinutes(exercises) > profile.sessionMinutes
+      estimateSessionMinutes(exercises, profile.goal) > profile.sessionMinutes
     ) {
-      let trimIdx = -1;
-      for (let i = exercises.length - 1; i >= 0; i--) {
-        if (EXERCISE_META[exercises[i].exerciseId].role !== "main") {
-          trimIdx = i;
-          break;
-        }
-      }
-
-      if (trimIdx !== -1) {
-        const removed = exercises.splice(trimIdx, 1)[0];
-        const ex = exerciseById.get(removed.exerciseId);
-        if (ex) applySets(ex, sessionEffective, -removed.sets);
-        continue;
-      }
-
+      // (1) Turunkan set dari gerakan dengan jumlah set terbanyak (> minSets) terlebih dahulu agar keseimbangan otot tetap terjaga
       let maxSetsIdx = -1;
       let maxSetsVal: number = minSets;
       for (let i = exercises.length - 1; i >= 0; i--) {
@@ -659,11 +782,46 @@ export function generatePlan(profile: UserProfile): ProgramPlan {
         exercises[maxSetsIdx].sets -= 1;
         const ex = exerciseById.get(exercises[maxSetsIdx].exerciseId);
         if (ex) applySets(ex, sessionEffective, -1);
-      } else {
-        const removed = exercises.pop()!;
+        continue;
+      }
+
+      // (2) Bila semua gerakan sudah di minSets, baru pangkas gerakan non-main dari urutan paling akhir
+      //     (utamakan mempertahankan minimal 1 aksesori delt-raise/rear-delt bila ada di sesi)
+      const isShoulderAcc = (exId: string) => {
+        const pat = EXERCISE_META[exId]?.pattern;
+        return pat === "delt-raise" || pat === "rear-delt";
+      };
+      const shoulderAccCount = exercises.filter((p) => isShoulderAcc(p.exerciseId)).length;
+
+      let trimIdx = -1;
+      for (let i = exercises.length - 1; i >= 0; i--) {
+        if (EXERCISE_META[exercises[i].exerciseId].role !== "main") {
+          if (shoulderAccCount === 1 && isShoulderAcc(exercises[i].exerciseId)) {
+            continue;
+          }
+          trimIdx = i;
+          break;
+        }
+      }
+      if (trimIdx === -1) {
+        for (let i = exercises.length - 1; i >= 0; i--) {
+          if (EXERCISE_META[exercises[i].exerciseId].role !== "main") {
+            trimIdx = i;
+            break;
+          }
+        }
+      }
+
+      if (trimIdx !== -1) {
+        const removed = exercises.splice(trimIdx, 1)[0];
         const ex = exerciseById.get(removed.exerciseId);
         if (ex) applySets(ex, sessionEffective, -removed.sets);
+        continue;
       }
+
+      const removed = exercises.pop()!;
+      const ex = exerciseById.get(removed.exerciseId);
+      if (ex) applySets(ex, sessionEffective, -removed.sets);
     }
 
     // Pastikan tidak ada gerakan dengan set < minSetsPerExercise melalui urutan (a), (b), (c)
@@ -690,17 +848,15 @@ export function generatePlan(profile: UserProfile): ProgramPlan {
         if (!otherEx || otherEx.primaryMuscle !== currentEx.primaryMuscle) continue;
         if (other.sets + current.sets > maxSetsPerEx) continue;
 
-        const currentRole = EXERCISE_META[current.exerciseId].role;
-        const otherRole = EXERCISE_META[other.exerciseId].role;
         const minuteDelta =
           current.sets *
-          (PROGRAM_CONFIG.minutesPerSet[otherRole] -
-            PROGRAM_CONFIG.minutesPerSet[currentRole]);
+          (getMinutesPerSetForExercise(other.exerciseId, profile.goal) -
+            getMinutesPerSetForExercise(current.exerciseId, profile.goal));
 
         applySets(currentEx, sessionEffective, -current.sets);
         const fitsLimits =
           canApplySets(otherEx, sessionEffective, current.sets) &&
-          estimateSessionMinutes(exercises) + minuteDelta <= profile.sessionMinutes;
+          estimateSessionMinutes(exercises, profile.goal) + minuteDelta <= profile.sessionMinutes;
 
         if (fitsLimits) {
           applySets(otherEx, sessionEffective, current.sets);
@@ -716,10 +872,9 @@ export function generatePlan(profile: UserProfile): ProgramPlan {
 
       // (b) Naikkan jadi minimum bila masih muat di sessionMinutes, cap, & sessionMax
       const needed = minSets - current.sets;
-      const currentRole = EXERCISE_META[current.exerciseId].role;
-      const addedMinutes = needed * PROGRAM_CONFIG.minutesPerSet[currentRole];
+      const addedMinutes = needed * getMinutesPerSetForExercise(current.exerciseId, profile.goal);
       if (
-        estimateSessionMinutes(exercises) + addedMinutes <= profile.sessionMinutes &&
+        estimateSessionMinutes(exercises, profile.goal) + addedMinutes <= profile.sessionMinutes &&
         canApplySets(currentEx, sessionEffective, needed)
       ) {
         applySets(currentEx, sessionEffective, needed);
@@ -794,10 +949,9 @@ export function generatePlan(profile: UserProfile): ProgramPlan {
             const ex = exerciseById.get(planned.exerciseId);
             if (!ex || ex.primaryMuscle !== muscle) return;
 
-            const meta = EXERCISE_META[planned.exerciseId];
             if (
-              estimateSessionMinutes(sess.exercises) +
-                PROGRAM_CONFIG.minutesPerSet[meta.role] >
+              estimateSessionMinutes(sess.exercises, profile.goal) +
+                getMinutesPerSetForExercise(planned.exerciseId, profile.goal) >
               profile.sessionMinutes
             ) {
               return;
@@ -904,22 +1058,35 @@ export function generatePlan(profile: UserProfile): ProgramPlan {
     if (!musclesToCheck.has(muscle)) continue;
     if (primaryTrainedMuscles.has(muscle)) continue;
 
+    // Jika otot sudah terlatih secara sekunder (mis. HAMSTRINGS lewat Glute Bridge ramah lumbal),
+    // jangan tampilkan peringatan "tidak mendapat gerakan".
+    const hasIndirectCoverage = weeks[0].sessions.some((sess) =>
+      sess.exercises.some((planned) => {
+        const ex = exerciseById.get(planned.exerciseId);
+        return ex?.secondaryMuscles.includes(muscle as never);
+      })
+    );
+    if (hasIndirectCoverage && !profile.priorityMuscles.includes(muscle)) {
+      continue;
+    }
+
+    const muscleLabel = MUSCLE_LABEL_ID[muscle];
     const existsInCatalog = EXERCISES_DATABASE.some(
       (ex) => ex.primaryMuscle === muscle
     );
     if (!existsInCatalog) {
-      warnings.push(`Otot ${muscle} tidak punya gerakan utama di katalog.`);
+      warnings.push(`Otot ${muscleLabel} belum memiliki gerakan utama di katalog.`);
     } else {
       const hasFilteredCandidate = candidates.some(
         (ex) => ex.primaryMuscle === muscle
       );
       if (!hasFilteredCandidate) {
         warnings.push(
-          `Otot ${muscle} tidak mendapat gerakan karena keterbatasan alat, level, atau keluhan sendi.`
+          `Latihan langsung untuk ${muscleLabel} disesuaikan demi keamanan sendi atau ketersediaan alat Anda.`
         );
       } else {
         warnings.push(
-          `Otot ${muscle} tidak mendapat gerakan langsung pada minggu awal karena batas durasi sesi atau batas set.`
+          `Latihan langsung untuk ${muscleLabel} di minggu awal dipadatkan agar sesi tetap muat dalam ${profile.sessionMinutes} menit.`
         );
       }
     }
@@ -934,22 +1101,22 @@ export function generatePlan(profile: UserProfile): ProgramPlan {
   const levelVol = PROGRAM_CONFIG.levelVolume[profile.level];
   const splitLabels = templates.map((t) => t.label).join(", ");
   const rationale: string[] = [
-    `Jadwal ${profile.daysPerWeek} hari per minggu menggunakan split ${splitLabels} agar pembagian beban antar otot terstruktur.`,
-    `Volume awal diatur dari titik level ${profile.level} (${levelVol.start}–${levelVol.cap} set efektif/minggu otot besar) dengan faktor target ${goalPreset.volumeFactor} untuk tujuan ${GOAL_LABEL_ID[profile.goal].toLowerCase()}.`,
+    `Jadwal ${profile.daysPerWeek} hari per minggu memakai split ${splitLabels} agar pembagian beban antar otot terstruktur.`,
+    `Volume awal mengikuti level ${profile.level} sebesar ${levelVol.start}–${levelVol.cap} set efektif per minggu untuk otot besar dengan faktor target ${goalPreset.volumeFactor}.`,
     `Set bertambah +${PROGRAM_CONFIG.weeklySetIncrement} per minggu selama ${accumWeeksCount} minggu akumulasi sambil menjaga durasi maksimal ${profile.sessionMinutes} menit per sesi.`,
-    `Minggu ke-${mesocycleWeeks} adalah minggu deload (volume dikurangi ke sekitar ${Math.round(PROGRAM_CONFIG.deloadVolumeFactor * 100)}% dengan RIR tinggi) untuk memulihkan kelelahan sebelum siklus baru.`,
+    `Minggu ke-${mesocycleWeeks} adalah minggu deload. Volume turun ke sekitar ${Math.round(PROGRAM_CONFIG.deloadVolumeFactor * 100)}% dengan target sisa ${PROGRAM_CONFIG.deloadRir} rep agar sistem saraf pulih sebelum siklus baru.`,
   ];
 
   if (profile.priorityMuscles.length > 0) {
     rationale.push(
-      `Otot prioritas (${profile.priorityMuscles.join(", ")}) mendapat pengali volume ${PROGRAM_CONFIG.priority.volumeMultiplier}x hingga batas kapasitas mingguan.`
+      `Otot prioritas ${profile.priorityMuscles.map((m) => MUSCLE_LABEL_ID[m]).join(", ")} mendapat pengali volume ${PROGRAM_CONFIG.priority.volumeMultiplier}x hingga batas kapasitas mingguan.`
     );
   }
 
   return {
     id: buildDeterministicPlanId(profile),
     createdAt: profile.updatedAt,
-    name: `Program ${profile.daysPerWeek} Hari • ${GOAL_LABEL_ID[profile.goal]} (${profile.level})`,
+    name: `Program ${profile.daysPerWeek} Hari · ${GOAL_LABEL_ID[profile.goal]}`,
     goal: profile.goal,
     level: profile.level,
     daysPerWeek: profile.daysPerWeek,

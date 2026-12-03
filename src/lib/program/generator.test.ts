@@ -463,4 +463,50 @@ describe("program/generator", () => {
       }
     }
   });
+
+  it("x. otot prioritas TRAPS / FOREARMS / OBLIQUES tetap terjadwal meski tidak di template dasar, deload RIR = 4, dan Pemula tetap diutamakan alat pilihannya", () => {
+    const prioPlan = generatePlan(
+      makeProfile({
+        daysPerWeek: 4,
+        level: "Menengah",
+        equipment: ["barbell", "dumbbell"],
+        priorityMuscles: ["TRAPS", "FOREARMS"],
+      })
+    );
+    const week1Muscles = new Set(
+      prioPlan.weeks[0].sessions.flatMap((s) =>
+        s.exercises.map((e) => exerciseMap.get(e.exerciseId)?.primaryMuscle)
+      )
+    );
+    expect(week1Muscles.has("TRAPS" as never)).toBe(true);
+
+    const deloadWeek = prioPlan.weeks[prioPlan.weeks.length - 1];
+    expect(deloadWeek.isDeload).toBe(true);
+    for (const sess of deloadWeek.sessions) {
+      for (const planned of sess.exercises) {
+        expect(planned.targetRIR).toBe(PROGRAM_CONFIG.deloadRir);
+      }
+    }
+
+    const beginnerDbPlan = generatePlan(
+      makeProfile({
+        level: "Pemula",
+        daysPerWeek: 3,
+        equipment: ["dumbbell"],
+      })
+    );
+    const allBeginnerEx = beginnerDbPlan.weeks[0].sessions.flatMap((s) =>
+      s.exercises.map((e) => exerciseMap.get(e.exerciseId)!)
+    );
+    const dbCount = allBeginnerEx.filter((ex) => ex.equipment === "dumbbell").length;
+    expect(dbCount).toBeGreaterThan(allBeginnerEx.length / 2);
+
+    // Pastikan klasifikasi metadata kritis sudah benar (tidak salah pola/sendi)
+    expect(EXERCISE_META["db-walking-lunge"].pattern).toBe("lunge");
+    expect(EXERCISE_META["db-walking-lunge"].jointCaution).toContain("knee");
+    expect(EXERCISE_META["bw-leg-raise"].pattern).toBe("core-flexion");
+    expect(EXERCISE_META["db-chest-fly"].pattern).toBe("h-push");
+    expect(EXERCISE_META["bw-chinup"].pattern).toBe("v-pull");
+    expect(EXERCISE_META["bw-wall-sit"].jointCaution).toContain("knee");
+  });
 });

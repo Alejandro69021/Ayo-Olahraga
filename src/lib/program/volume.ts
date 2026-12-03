@@ -11,18 +11,18 @@ export const WEEK_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 export const MUSCLE_LABEL_ID: Record<MuscleKey, string> = {
   CHEST: "Dada",
-  BACK: "Punggung (Lats)",
+  BACK: "Punggung",
   SHOULDERS: "Bahu",
-  BICEPS: "Lengan Depan (Biceps)",
-  TRICEPS: "Lengan Belakang (Triceps)",
-  QUADRICEPS: "Paha Depan (Quads)",
+  BICEPS: "Biceps",
+  TRICEPS: "Triceps",
+  QUADRICEPS: "Paha Depan",
   HAMSTRINGS: "Paha Belakang",
-  GLUTES: "Pantat / Pinggul (Glutes)",
-  CALVES: "Betis (Calves)",
-  ABDOMINALS: "Perut (Abs)",
-  OBLIQUES: "Pinggang Samping",
+  GLUTES: "Bokong",
+  CALVES: "Betis",
+  ABDOMINALS: "Perut",
+  OBLIQUES: "Perut Samping",
   FOREARMS: "Lengan Bawah",
-  TRAPS: "Pundak Atas (Traps)",
+  TRAPS: "Trapezius",
 };
 
 export interface MuscleContribution {

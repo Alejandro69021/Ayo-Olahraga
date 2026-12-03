@@ -48,7 +48,7 @@ export const ProFeatureModal: React.FC<ProFeatureModalProps> = ({
           {/* Pro ShieldCheck Badge */}
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/35 text-amber-400 text-[11px] font-metric font-extrabold uppercase tracking-wider mb-3">
             <ShieldCheck className="w-3.5 h-3.5 fill-current" />
-            <span>PAKAT PRO SUITE</span>
+            <span>LOCKIN PRO SUITE</span>
           </div>
 
           <div className="w-14 h-14 rounded-2xl bg-amber-400 text-black flex items-center justify-center mx-auto mb-3">

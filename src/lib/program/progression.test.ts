@@ -26,8 +26,17 @@ describe("progression engine", () => {
       repMax: 15,
       sessions: [{ loadKg: 10, repsPerSet: [15, 16] }],
     });
-    expect(db.nextLoadKg).toBe(10 + PROGRAM_CONFIG.progression.loadIncrementKg.dumbbell);
+    expect(db.nextLoadKg).toBe(10 + PROGRAM_CONFIG.progression.accessoryLoadIncrementKg.dumbbell);
     expect(db.nextRepTarget).toBe(8);
+
+    const dbMain = evaluateExerciseProgression({
+      exerciseId: "db-bench-press",
+      repMin: 6,
+      repMax: 12,
+      sessions: [{ loadKg: 20, repsPerSet: [12, 12, 12] }],
+    });
+    expect(dbMain.nextLoadKg).toBe(20 + PROGRAM_CONFIG.progression.loadIncrementKg.dumbbell);
+    expect(dbMain.nextRepTarget).toBe(6);
 
     const kb = evaluateExerciseProgression({
       exerciseId: "kb-swing",
@@ -44,7 +53,7 @@ describe("progression engine", () => {
       repMax: 15,
       sessions: [{ loadKg: 10, repsPerSet: [15, 15] }],
     });
-    expect(plate.nextLoadKg).toBe(10 + PROGRAM_CONFIG.progression.loadIncrementKg.plate);
+    expect(plate.nextLoadKg).toBe(10 + PROGRAM_CONFIG.progression.accessoryLoadIncrementKg.plate);
     expect(plate.nextRepTarget).toBe(10);
   });
 

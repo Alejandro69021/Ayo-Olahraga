@@ -6,8 +6,8 @@ interface IconProps extends React.SVGProps<SVGSVGElement> {
 }
 
 /**
- * Custom Sports-Grade Geometric SVG Icon System for Ayo Olahraga.
- * Crisp solid/monoline geometry (Hevy / Whoop standard), zero childish stickmen, zero muddy fillOpacity.
+ * Custom Sports-Grade Geometric SVG Icon System for LOCKIN.
+ * Crisp solid/monoline geometry, zero childish stickmen, zero muddy fillOpacity.
  */
 
 export function BrandLogo({ className = "w-6 h-6", ...props }: IconProps) {
@@ -20,14 +20,12 @@ export function BrandLogo({ className = "w-6 h-6", ...props }: IconProps) {
       aria-hidden="true"
       {...props}
     >
-      {/* PAKAT 45-degree Industrial Olympic Barbell Mark */}
-      <g transform="rotate(-45 32 32)">
-        <rect x="4" y="28.5" width="56" height="7" rx="3.5" fill="currentColor" fillOpacity="0.88" />
-        <rect x="12.5" y="14" width="8.5" height="36" rx="2.8" fill="currentColor" />
-        <rect x="43" y="14" width="8.5" height="36" rx="2.8" fill="currentColor" />
-        <rect x="6" y="20" width="5" height="24" rx="2" fill="currentColor" />
-        <rect x="53" y="20" width="5" height="24" rx="2" fill="currentColor" />
-      </g>
+      {/* LOCKIN Geometric L + Target-Lock Mark */}
+      <rect x="10" y="10" width="12" height="44" rx="3.5" fill="currentColor" />
+      <rect x="10" y="42" width="44" height="12" rx="3.5" fill="currentColor" />
+      <rect x="29" y="10" width="25" height="9" rx="2.8" fill="currentColor" fillOpacity="0.88" />
+      <rect x="45" y="10" width="9" height="25" rx="2.8" fill="currentColor" fillOpacity="0.88" />
+      <rect x="29" y="25" width="10" height="10" rx="2.8" fill="currentColor" />
     </svg>
   );
 }

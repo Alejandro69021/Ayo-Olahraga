@@ -41,7 +41,7 @@ interface MealPreset {
 }
 
 interface BackupBundleV1 {
-  app: "ayo-olahraga" | "gerak" | "pakat";
+  app: "ayo-olahraga" | "gerak" | "pakat" | "lockin";
   version: 1;
   exportedAt: number;
   sessions: WorkoutSessionPayload[];
@@ -107,7 +107,7 @@ export const FitnessTools: React.FC = () => {
         listPlans(),
       ]);
       const payload: BackupBundleV1 = {
-        app: "pakat",
+        app: "lockin",
         version: 1,
         exportedAt: Date.now(),
         sessions: allSessions,
@@ -121,7 +121,7 @@ export const FitnessTools: React.FC = () => {
       const a = document.createElement("a");
       const dateStr = new Date().toISOString().slice(0, 10);
       a.href = url;
-      a.download = `pakat-backup-${dateStr}.json`;
+      a.download = `lockin-backup-${dateStr}.json`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -144,7 +144,7 @@ export const FitnessTools: React.FC = () => {
     if (!file) return;
 
     const MAX_BACKUP_BYTES = 5 * 1024 * 1024; // 5 MB client-side DoS guard
-    const ALLOWED_APPS = new Set(["pakat", "gerak", "ayo-olahraga"]);
+    const ALLOWED_APPS = new Set(["lockin", "pakat", "gerak", "ayo-olahraga"]);
     const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
     try {
@@ -218,7 +218,7 @@ export const FitnessTools: React.FC = () => {
     } catch {
       setStatusNotice({
         type: "err",
-        text: "File JSON tidak dikenali. Pastikan menggunakan file backup resmi PAKAT.",
+        text: "File JSON tidak dikenali. Pastikan menggunakan file backup resmi LOCKIN.",
       });
     }
   };

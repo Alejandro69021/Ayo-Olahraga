@@ -32,7 +32,7 @@ type StoryTheme = "muscle-map" | "transparent" | "editorial" | "receipt";
 const STORY_THEMES: { id: StoryTheme; label: string; hint: string }[] = [
   { id: "muscle-map", label: "Peta Otot", hint: "Peta anatomi otot depan & belakang yang menyala sesuai sesi latihanmu" },
   { id: "transparent", label: "Stiker", hint: "Overlay bersih di atas foto latihanmu atau PNG transparan" },
-  { id: "editorial", label: "Editorial", hint: "Poster gelap minimalis PAKAT dengan hierarki angka besar" },
+  { id: "editorial", label: "Editorial", hint: "Poster gelap minimalis LOCKIN dengan hierarki angka besar" },
   { id: "receipt", label: "Struk Gym", hint: "Struk latihan bersih bergaya kertas thermal dengan barcode" },
 ];
 
@@ -79,7 +79,7 @@ async function renderSvgElementToImage(svgEl: SVGSVGElement): Promise<HTMLImageE
   });
 }
 
-function drawPakatBarbellMark(
+function drawLockinMark(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
@@ -89,7 +89,7 @@ function drawPakatBarbellMark(
 ) {
   ctx.save();
   ctx.translate(cx, cy);
-  ctx.rotate(-Math.PI / 4);
+  // LOCKIN Geometric L + Target-Lock Mark
   const s = size / 64;
   ctx.scale(s, s);
   ctx.translate(-32, -32);
@@ -97,16 +97,16 @@ function drawPakatBarbellMark(
   // Shaft
   ctx.fillStyle = shaftColor;
   ctx.beginPath();
-  ctx.roundRect(7, 29, 50, 6, 3);
+  ctx.roundRect(10, 10, 12, 44, 3.5); ctx.roundRect(10, 42, 44, 12, 3.5);
   ctx.fill();
 
   // Plates
   ctx.fillStyle = plateColor;
   ctx.beginPath();
-  ctx.roundRect(14.5, 16.5, 7.5, 31, 2.6);
-  ctx.roundRect(42, 16.5, 7.5, 31, 2.6);
-  ctx.roundRect(8.5, 21.5, 4.5, 21, 2);
-  ctx.roundRect(51, 21.5, 4.5, 21, 2);
+  ctx.roundRect(29, 10, 25, 9, 2.8);
+  ctx.roundRect(45, 10, 9, 25, 2.8);
+  ctx.roundRect(29, 25, 10, 10, 2.8);
+  ctx.fill();
   ctx.fill();
   ctx.restore();
 }
@@ -277,7 +277,7 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
       ctx.fillRect(0, H - 760, W, 760);
     };
 
-    // ==================== THEME 1: PETA OTOT (Garmin × PAKAT) ====================
+    // ==================== THEME 1: PETA OTOT (Garmin × LOCKIN) ====================
     if (storyTheme === "muscle-map") {
       ctx.fillStyle = "#09090B";
       ctx.fillRect(0, 0, W, H);
@@ -301,7 +301,7 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
       ctx.fill();
 
       // Top Header Left: Icon + Title + Date
-      drawPakatBarbellMark(ctx, 118, 178, 66, "#DFFF00", "#FAFAFA");
+      drawLockinMark(ctx, 118, 178, 66, "#DFFF00", "#FAFAFA");
       ctx.textAlign = "left";
       ctx.fillStyle = "#FAFAFA";
       ctx.font = `800 54px ${bodyFont}`;
@@ -315,7 +315,7 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
       ctx.textAlign = "right";
       ctx.fillStyle = "#DFFF00";
       ctx.font = `900 34px ${displayFont}`;
-      ctx.fillText("PAKAT", W - 84, 188);
+      ctx.fillText("LOCKIN", W - 84, 188);
 
       // Center Dynamic Muscle Anatomy SVG
       const svgEl = muscleSvgRef.current?.querySelector("svg");
@@ -389,11 +389,11 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
       }
 
       // Top Left Brand
-      drawPakatBarbellMark(ctx, 118, 172, 60, "#DFFF00", "#FAFAFA");
+      drawLockinMark(ctx, 118, 172, 60, "#DFFF00", "#FAFAFA");
       ctx.textAlign = "left";
       ctx.fillStyle = "#FAFAFA";
       ctx.font = `900 44px ${displayFont}`;
-      ctx.fillText("PAKAT", 170, 188);
+      ctx.fillText("LOCKIN", 170, 188);
 
       ctx.textAlign = "right";
       ctx.fillStyle = "rgba(255,255,255,0.75)";
@@ -430,17 +430,17 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
       });
     }
 
-    // ==================== THEME 3: EDITORIAL (Architectural PAKAT) ====================
+    // ==================== THEME 3: EDITORIAL (Architectural LOCKIN) ====================
     else if (storyTheme === "editorial") {
       ctx.fillStyle = "#09090B";
       ctx.fillRect(0, 0, W, H);
 
       // Header
-      drawPakatBarbellMark(ctx, 118, 174, 62, "#DFFF00", "#FAFAFA");
+      drawLockinMark(ctx, 118, 174, 62, "#DFFF00", "#FAFAFA");
       ctx.textAlign = "left";
       ctx.fillStyle = "#FAFAFA";
       ctx.font = `900 44px ${displayFont}`;
-      ctx.fillText("PAKAT", 172, 190);
+      ctx.fillText("LOCKIN", 172, 190);
 
       ctx.textAlign = "right";
       ctx.fillStyle = "#71717A";
@@ -518,7 +518,7 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
       // Footer
       ctx.fillStyle = "#71717A";
       ctx.font = `600 26px ${monoFont}`;
-      ctx.fillText("PAKAT · PADAT & KUAT", 84, 1810);
+      ctx.fillText("LOCKIN · STAY LOCKED IN", 84, 1810);
     }
 
     // ==================== THEME 4: STRUK GYM (Minimal Thermal Receipt) ====================
@@ -539,7 +539,7 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
       ctx.fillStyle = "#111113";
       ctx.textAlign = "center";
       ctx.font = `900 72px ${displayFont}`;
-      ctx.fillText("PAKAT", W / 2, ry + 118);
+      ctx.fillText("LOCKIN", W / 2, ry + 118);
 
       ctx.fillStyle = "#52525B";
       ctx.font = `600 24px ${monoFont}`;
@@ -635,7 +635,7 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
     try {
       const blob = await renderStoryPngBlob();
       const suffix = `${storyTheme}-${new Date(session.endedAt || Date.now()).toISOString().slice(0, 10)}`;
-      triggerDownload(blob, `pakat-story-${suffix}.png`);
+      triggerDownload(blob, `lockin-story-${suffix}.png`);
       if (storyTheme === "transparent" && bgPhotoUrl) {
         clearBgPhoto();
         toast.success("Flexcard berhasil diunduh. Foto latar otomatis dihapus dari perangkat.");
@@ -654,19 +654,19 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
     try {
       const blob = await renderStoryPngBlob();
       const suffix = `${storyTheme}-${new Date(session.endedAt || Date.now()).toISOString().slice(0, 10)}`;
-      const file = new File([blob], `pakat-story-${suffix}.png`, { type: "image/png" });
+      const file = new File([blob], `lockin-story-${suffix}.png`, { type: "image/png" });
       const nav = navigator as Navigator & {
         canShare?: (data: { files?: File[] }) => boolean;
       };
       if (nav.share && nav.canShare?.({ files: [file] })) {
         await nav.share({
-          title: "PAKAT Workout Story",
+          title: "LOCKIN Workout Story",
           text: `${sessionTitle} · ${clockFormatted} · ${heroValue}`,
           files: [file],
         });
         if (storyTheme === "transparent" && bgPhotoUrl) clearBgPhoto();
       } else {
-        triggerDownload(blob, `pakat-story-${suffix}.png`);
+        triggerDownload(blob, `lockin-story-${suffix}.png`);
         if (storyTheme === "transparent" && bgPhotoUrl) clearBgPhoto();
         toast.success("Flexcard diunduh — siap langsung diunggah ke IG Story / TikTok.");
       }
@@ -766,7 +766,7 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
                   : "bg-[#09090B] p-5"
             }`}
           >
-            {/* PREVIEW 1: PETA OTOT (Garmin × PAKAT) */}
+            {/* PREVIEW 1: PETA OTOT (Garmin × LOCKIN) */}
             {storyTheme === "muscle-map" && (
               <>
                 <div className="flex items-start justify-between gap-2">
@@ -782,7 +782,7 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
                     </div>
                   </div>
                   <span className="font-metric text-xs font-black tracking-wider text-[#DFFF00] shrink-0">
-                    PAKAT
+                    LOCKIN
                   </span>
                 </div>
 
@@ -865,7 +865,7 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
                     <div className="w-5 h-5 rounded bg-[#DFFF00] text-black flex items-center justify-center">
                       <BrandLogo className="w-3.5 h-3.5" />
                     </div>
-                    <span className="font-metric text-xs font-black text-white">PAKAT</span>
+                    <span className="font-metric text-xs font-black text-white">LOCKIN</span>
                   </div>
                   <span className="text-[9px] font-mono text-zinc-300">{dateStamp}</span>
                 </div>
@@ -911,7 +911,7 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
                     <div className="w-5 h-5 rounded bg-[#DFFF00] text-black flex items-center justify-center">
                       <BrandLogo className="w-3.5 h-3.5" />
                     </div>
-                    <span className="font-metric text-xs font-black text-white">PAKAT</span>
+                    <span className="font-metric text-xs font-black text-white">LOCKIN</span>
                   </div>
                   <span className="text-[9px] font-mono text-zinc-500">{dateStamp}</span>
                 </div>
@@ -967,7 +967,7 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
                 </div>
 
                 <div className="text-[9px] font-mono text-zinc-500 tracking-wider">
-                  PAKAT · PADAT &amp; KUAT
+                  LOCKIN · STAY LOCKED IN
                 </div>
               </>
             )}
@@ -976,7 +976,7 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
             {storyTheme === "receipt" && (
               <div className="w-full h-full rounded-xl bg-[#F4F4F0] text-[#111113] p-4 flex flex-col justify-between">
                 <div className="text-center border-b border-dashed border-zinc-400 pb-2.5">
-                  <div className="font-metric text-xl font-black tracking-tight">PAKAT</div>
+                  <div className="font-metric text-xl font-black tracking-tight">LOCKIN</div>
                   <div className="text-[9px] font-mono text-zinc-500">
                     {sessionTitle.toUpperCase()} · {dateStamp}
                   </div>

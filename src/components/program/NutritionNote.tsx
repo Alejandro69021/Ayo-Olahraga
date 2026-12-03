@@ -73,7 +73,7 @@ export const NutritionNote: React.FC<NutritionNoteProps> = ({ goal }) => {
             htmlFor="nutrition-weight-input"
             className="text-xs font-medium text-zinc-300 shrink-0"
           >
-            Hitung kisaran gram (opsional):
+            Hitung kisaran gram:
           </label>
           <div className="flex items-center gap-2 flex-1">
             <input
@@ -82,7 +82,7 @@ export const NutritionNote: React.FC<NutritionNoteProps> = ({ goal }) => {
               inputMode="decimal"
               value={weightInput}
               onChange={(e) => setWeightInput(e.target.value)}
-              placeholder="Berat badan (30-250 kg)"
+              placeholder="Berat badan 30–250 kg"
               className="w-full sm:max-w-[180px] rounded-lg bg-zinc-900 border border-zinc-700 px-3 py-1.5 text-xs text-white placeholder:text-zinc-500 min-h-[38px]"
             />
             <span className="text-xs text-zinc-400">kg</span>
@@ -107,7 +107,7 @@ export const NutritionNote: React.FC<NutritionNoteProps> = ({ goal }) => {
           Perkiraan umum, bukan saran gizi atau medis.
         </p>
         <p>
-          Bila Anda punya kondisi kesehatan (mis. penyakit ginjal), sedang hamil atau menyusui, atau punya riwayat gangguan makan, bicarakan dengan tenaga kesehatan.
+          Jika Anda memiliki kondisi kesehatan seperti penyakit ginjal, sedang hamil atau menyusui, atau memiliki riwayat gangguan makan, konsultasikan dengan tenaga kesehatan.
         </p>
       </div>
     </section>

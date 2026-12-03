@@ -708,7 +708,7 @@ export default function HomePage() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="font-metric text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-white group-hover:text-[#DFFF00] transition-colors">
-                  PAKAT
+                  LOCKIN
                 </h1>
                 <button
                   type="button"
@@ -717,7 +717,7 @@ export default function HomePage() {
                     setIsProModalOpen(true);
                   }}
                   className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-400 hover:bg-amber-300 text-black font-metric flex items-center gap-1 transition-colors"
-                  title="Buka Pratinjau PAKAT Pro Suite"
+                  title="Buka Pratinjau LOCKIN Pro Suite"
                 >
                   <span>PRO SUITE</span>
                   <Lock className="w-2.5 h-2.5 stroke-[3]" />

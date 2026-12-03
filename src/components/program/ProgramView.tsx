@@ -12,6 +12,7 @@ import {
   Clock,
   Dumbbell,
   Activity,
+  Info,
   Play,
   Plus,
   RotateCcw,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 import { EXERCISES_DATABASE, type ExerciseDetail } from "@/data/exercises";
 import { EXERCISE_META } from "@/data/exercise-meta";
+import { TutorialModal } from "@/components/TutorialModal";
 import {
   getAllSessionsOffline,
   type WorkoutSessionPayload,
@@ -30,8 +32,12 @@ import {
   extractExerciseHistoryFromSessions,
   type ExerciseSessionEntry,
 } from "@/lib/program/progression";
+import { estimateSessionDurationMinutes } from "@/lib/program/generator";
 import {
   GOAL_LABEL_ID,
+  MUSCLE_LABEL_ID,
+  SPLIT_SUMMARY_ID,
+  type MuscleKey,
   type PlannedExercise,
   type PlannedWeek,
   type ProgramPlan,
@@ -51,13 +57,19 @@ const EXERCISE_BY_ID = new Map<string, ExerciseDetail>(
   EXERCISES_DATABASE.map((exercise) => [exercise.id, exercise])
 );
 
-export const ProgramView: React.FC = () => {
+export interface ProgramViewProps {
+  volumePanel?: React.ReactNode;
+}
+
+export const ProgramView: React.FC<ProgramViewProps> = ({ volumePanel }) => {
   const router = useRouter();
   const [plan, setPlan] = useState<ProgramPlan | null>(null);
   const [offlineSessions, setOfflineSessions] = useState<WorkoutSessionPayload[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [selectedWeekIndex, setSelectedWeekIndex] = useState<number>(1);
   const [showRationale, setShowRationale] = useState<boolean>(false);
+  const [showAdjustments, setShowAdjustments] = useState<boolean>(false);
+  const [tutorialExercise, setTutorialExercise] = useState<ExerciseDetail | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<boolean>(false);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -171,7 +183,7 @@ export const ProgramView: React.FC = () => {
 
   if (isLoading) {
     return (
-      <div className="bg-[#111113] border border-white/[0.08] rounded-2xl p-6 text-center text-sm text-zinc-400">
+      <div className="max-w-xl mx-auto bg-[#111113] border border-white/[0.08] rounded-2xl p-6 text-center text-sm text-zinc-400">
         Memuat program latihan...
       </div>
     );
@@ -179,7 +191,7 @@ export const ProgramView: React.FC = () => {
 
   if (!plan) {
     return (
-      <section className="bg-[#111113] border border-white/[0.08] rounded-2xl p-6 sm:p-8 text-center space-y-4">
+      <section className="max-w-xl mx-auto bg-[#111113] border border-white/[0.08] rounded-2xl p-6 sm:p-8 text-center space-y-4">
         <div className="w-12 h-12 mx-auto rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
           <Dumbbell className="w-6 h-6" />
         </div>
@@ -205,31 +217,40 @@ export const ProgramView: React.FC = () => {
   }
 
   return (
-    <div className="space-y-5">
-      {/* Ringkasan Program Aktif */}
-      <section className="bg-[#111113] border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <h2 className="text-lg sm:text-xl font-bold text-white">{plan.name}</h2>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-300">
-              <span className="px-2.5 py-1 rounded-lg bg-zinc-800 border border-zinc-700 font-medium">
-                {GOAL_LABEL_ID[plan.goal]}
-              </span>
-              <span className="px-2.5 py-1 rounded-lg bg-zinc-800 border border-zinc-700">
-                {plan.level}
-              </span>
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-800 border border-zinc-700">
-                <CalendarDays className="w-3.5 h-3.5 text-emerald-400" />
-                {plan.daysPerWeek} hari/minggu • {plan.mesocycleWeeks} minggu
-              </span>
-            </div>
-            <p className="inline-flex items-center gap-1.5 text-[11px] text-zinc-400 pt-0.5">
-              <HardDrive className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
-              <span>Tersimpan lokal di perangkat ini</span>
-            </p>
-          </div>
+    <>
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-6 items-start">
+        <div className="min-w-0 space-y-5">
+          {/* Ringkasan Program Aktif */}
+          <section className="bg-[#111113] border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+              <div className="space-y-1 min-w-0">
+                <h2 className="text-lg sm:text-xl font-bold text-white">
+                  {plan.name.replace(/\s*\([^)]*\)/g, "")}
+                </h2>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-300">
+                  <span className="px-2.5 py-1 rounded-lg bg-zinc-800 border border-zinc-700 font-medium">
+                    {GOAL_LABEL_ID[plan.goal]}
+                  </span>
+                  <span className="px-2.5 py-1 rounded-lg bg-zinc-800 border border-zinc-700">
+                    {plan.level}
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-800 border border-zinc-700">
+                    <CalendarDays className="w-3.5 h-3.5 text-emerald-400" />
+                    {plan.daysPerWeek} hari/minggu • {plan.mesocycleWeeks} minggu
+                  </span>
+                </div>
+                <p className="inline-flex items-center gap-1.5 text-[11px] text-zinc-400 pt-0.5">
+                  <HardDrive className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                  <span>
+                    Tersimpan lokal
+                    {SPLIT_SUMMARY_ID[plan.daysPerWeek as 2 | 3 | 4 | 5 | 6]
+                      ? ` · ${SPLIT_SUMMARY_ID[plan.daysPerWeek as 2 | 3 | 4 | 5 | 6].scheduleHint}`
+                      : ""}
+                  </span>
+                </p>
+              </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Link
               href="/program/new"
               className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-semibold text-zinc-200 transition-colors min-h-[44px]"
@@ -330,22 +351,8 @@ export const ProgramView: React.FC = () => {
           </div>
         )}
 
-        {plan.warnings.length > 0 && (
-          <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 p-3 space-y-1.5">
-            <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-amber-300">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              Catatan Program
-            </div>
-            <ul className="list-disc pl-5 space-y-1 text-xs text-amber-100/90">
-              {plan.warnings.map((warning, idx) => (
-                <li key={idx}>{warning}</li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {plan.rationale.length > 0 && (
-          <div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          {plan.rationale.length > 0 && (
             <button
               type="button"
               onClick={() => setShowRationale((prev) => !prev)}
@@ -357,15 +364,47 @@ export const ProgramView: React.FC = () => {
               ) : (
                 <ChevronDown className="w-4 h-4" />
               )}
-              Dasar penyusunan ({plan.rationale.length})
+              Dasar penyusunan · {plan.rationale.length}
             </button>
-            {showRationale && (
-              <ul className="mt-2 list-disc pl-5 space-y-1 text-xs text-zinc-400">
-                {plan.rationale.map((reason, idx) => (
-                  <li key={idx}>{reason}</li>
-                ))}
-              </ul>
-            )}
+          )}
+
+          {plan.warnings.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowAdjustments((prev) => !prev)}
+              aria-expanded={showAdjustments}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition-colors min-h-[36px]"
+            >
+              <Info className="w-3.5 h-3.5 text-[#DFFF00]" />
+              Penyesuaian jadwal · {plan.warnings.length}
+              {showAdjustments ? (
+                <ChevronUp className="w-3.5 h-3.5" />
+              ) : (
+                <ChevronDown className="w-3.5 h-3.5" />
+              )}
+            </button>
+          )}
+        </div>
+
+        {showRationale && plan.rationale.length > 0 && (
+          <ul className="list-disc pl-5 space-y-1 text-xs text-zinc-400 bg-zinc-950/60 border border-zinc-800/80 rounded-xl p-3">
+            {plan.rationale.map((reason, idx) => (
+              <li key={idx}>{reason}</li>
+            ))}
+          </ul>
+        )}
+
+        {showAdjustments && plan.warnings.length > 0 && (
+          <div className="rounded-xl bg-zinc-900/70 border border-zinc-800 p-3 space-y-1.5">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-zinc-300">
+              <Info className="w-3.5 h-3.5 text-[#DFFF00] shrink-0" />
+              Penyesuaian Otomatis Sesuai Profil Anda
+            </div>
+            <ul className="list-disc pl-5 space-y-1 text-xs text-zinc-400">
+              {plan.warnings.map((warning, idx) => (
+                <li key={idx}>{warning}</li>
+              ))}
+            </ul>
           </div>
         )}
       </section>
@@ -475,7 +514,8 @@ export const ProgramView: React.FC = () => {
                     )}
                   </div>
                   <p className="text-xs text-zinc-400">
-                    {session.exercises.length} gerakan terjadwal
+                    {session.exercises.length} gerakan terjadwal · ~
+                    {estimateSessionDurationMinutes(session.exercises, plan.goal)} mnt
                   </p>
                 </div>
 
@@ -516,36 +556,81 @@ export const ProgramView: React.FC = () => {
                       isDeload: activeWeek.isDeload,
                       sessions: historyByExercise.get(item.exerciseId) ?? [],
                     });
-                    const unit =
-                      EXERCISE_META[item.exerciseId]?.loadType === "time"
-                        ? "detik"
-                        : "rep";
+                    const isTimed = EXERCISE_META[item.exerciseId]?.loadType === "time";
+                    const unit = isTimed ? "detik" : "rep";
 
                     return (
                       <li
                         key={`${item.exerciseId}-${exIdx}`}
                         className="py-3 first:pt-0 last:pb-0 space-y-2"
                       >
-                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                          <div className="space-y-0.5 min-w-0">
-                            <p className="text-sm font-semibold text-white truncate">
-                              {detail?.name ?? item.exerciseId}
-                            </p>
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                          <div className="flex items-center gap-3 min-w-0">
                             {detail && (
-                              <p className="text-xs text-zinc-400">
-                                {detail.equipmentLabel} • {detail.primaryMuscleName}
-                              </p>
+                              <button
+                                type="button"
+                                onClick={() => setTutorialExercise(detail)}
+                                className="relative w-12 h-12 rounded-xl overflow-hidden shrink-0 bg-black border border-zinc-800 hover:border-[#DFFF00]/60 transition-colors group/thumb"
+                                title={`Tonton tutorial ${detail.name}`}
+                                aria-label={`Tonton tutorial ${detail.name}`}
+                              >
+                                {detail.fullVideoImageUrl ? (
+                                  <>
+                                    <img
+                                      src={detail.fullVideoImageUrl}
+                                      alt={detail.name}
+                                      className="w-full h-full object-cover group-hover/thumb:scale-105 transition-transform"
+                                    />
+                                    <span className="absolute inset-0 bg-black/35 group-hover/thumb:bg-black/15 flex items-center justify-center transition-colors">
+                                      <Play className="w-3.5 h-3.5 text-white fill-white" />
+                                    </span>
+                                  </>
+                                ) : (
+                                  <span className="w-full h-full flex items-center justify-center text-zinc-500">
+                                    <Dumbbell className="w-4 h-4" />
+                                  </span>
+                                )}
+                              </button>
                             )}
+                            <div className="space-y-0.5 min-w-0">
+                              <button
+                                type="button"
+                                onClick={() => detail && setTutorialExercise(detail)}
+                                className="text-left text-sm font-semibold text-white hover:text-[#DFFF00] transition-colors truncate block max-w-full"
+                              >
+                                {detail?.name ?? item.exerciseId}
+                              </button>
+                              {detail && (
+                                <p className="text-xs text-zinc-400 truncate">
+                                  {detail.equipmentLabel} ·{" "}
+                                  {MUSCLE_LABEL_ID[detail.primaryMuscle as MuscleKey] ??
+                                    detail.primaryMuscleName.replace(/\s*\([^)]*\)/g, "")}
+                                </p>
+                              )}
+                            </div>
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-2 text-xs shrink-0">
+                          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs shrink-0 pl-[60px] sm:pl-0">
                             <span className="px-2.5 py-1 rounded-lg bg-zinc-800 border border-zinc-700 font-semibold text-emerald-300">
                               {formatPlannedTarget(item.exerciseId, item.sets, item.repMin, item.repMax)}
                             </span>
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-800 border border-zinc-700 text-zinc-200">
-                              <Activity className="w-3.5 h-3.5 text-[#DFFF00]" />
-                              RIR {item.targetRIR}
-                            </span>
+                            {isTimed ? (
+                              <span
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-800 border border-zinc-700 text-zinc-200"
+                                title="Pertahankan postur stabil sepanjang durasi target"
+                              >
+                                <Activity className="w-3.5 h-3.5 text-[#DFFF00]" />
+                                Tahan stabil
+                              </span>
+                            ) : (
+                              <span
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-800 border border-zinc-700 text-zinc-200"
+                                title={`Sisakan sekitar ${item.targetRIR} repetisi cadangan sebelum gagal`}
+                              >
+                                <Activity className="w-3.5 h-3.5 text-[#DFFF00]" />
+                                Sisa {item.targetRIR} rep
+                              </span>
+                            )}
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-800 border border-zinc-700 text-zinc-300">
                               <Clock className="w-3.5 h-3.5 text-zinc-400" />
                               {item.restSeconds} dtk
@@ -580,8 +665,19 @@ export const ProgramView: React.FC = () => {
           })}
         </div>
       )}
+        </div>
 
-      <NutritionNote goal={plan.goal} />
-    </div>
+        {/* Kolom Kanan (Sticky di Desktop): Volume Otot & Panduan Nutrisi */}
+        <aside className="space-y-5 lg:sticky lg:top-6">
+          {volumePanel}
+          <NutritionNote goal={plan.goal} />
+        </aside>
+      </div>
+
+      <TutorialModal
+        exercise={tutorialExercise}
+        onClose={() => setTutorialExercise(null)}
+      />
+    </>
   );
 };

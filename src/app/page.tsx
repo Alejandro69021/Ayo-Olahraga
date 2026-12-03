@@ -137,7 +137,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Bisa dipakai kalau di gym tidak ada sinyal?",
-    a: "Bisa. PAKAT dibangun sebagai PWA offline-first. Setelah dibuka sekali atau dipasang ke layar utama, tracker, jadwal 5 minggu, dan riwayat tetap berjalan tanpa internet.",
+    a: "Bisa. LOCKIN dibangun sebagai PWA offline-first. Setelah dibuka sekali atau dipasang ke layar utama, tracker, jadwal 5 minggu, dan riwayat tetap berjalan tanpa internet.",
   },
   {
     q: "Bagaimana cara pindah HP tanpa login akun?",
@@ -276,7 +276,7 @@ export default function LandingPage() {
               <BrandLogo className="w-5 h-5" />
             </div>
             <span className="font-metric text-xl font-black tracking-tight uppercase text-white">
-              PAKAT
+              LOCKIN
             </span>
           </Link>
 
@@ -1052,10 +1052,10 @@ export default function LandingPage() {
               <div className="w-8 h-8 rounded-lg bg-[#DFFF00] text-black flex items-center justify-center">
                 <BrandLogo className="w-5 h-5" />
               </div>
-              <span className="font-metric text-xl font-black uppercase text-white">PAKAT</span>
+              <span className="font-metric text-xl font-black uppercase text-white">LOCKIN</span>
             </div>
             <p className="text-sm text-zinc-400 max-w-sm leading-relaxed">
-              Padat &amp; Kuat. Aplikasi tracker latihan offline-first, katalog 205+ gerakan, dan
+              Aplikasi tracker latihan offline-first, katalog 205+ gerakan, dan
               koreksi postur kamera 2D untuk latihan yang terukur.
             </p>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-white/[0.12] text-[11px] font-mono text-zinc-400">
@@ -1126,7 +1126,7 @@ export default function LandingPage() {
 
         <div className="border-t border-white/[0.08]">
           <div className="max-w-7xl mx-auto px-5 sm:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] font-mono uppercase tracking-wider text-zinc-500">
-            <span>&copy; 2026 PAKAT · PADAT &amp; KUAT</span>
+            <span>&copy; 2026 LOCKIN · INDUSTRIAL FITNESS ENGINE</span>
             <span>OFFLINE-FIRST · TANPA LOGIN</span>
           </div>
         </div>

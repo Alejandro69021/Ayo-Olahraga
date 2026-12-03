@@ -174,10 +174,12 @@ export function evaluateExerciseProgression(
 
   const {
     loadIncrementKg,
+    accessoryLoadIncrementKg,
     sessionsAtTopToIncrease,
     sessionsBelowFloorToDecrease,
     decreaseFactor,
   } = PROGRAM_CONFIG.progression;
+  const exerciseRole = EXERCISE_META[exerciseId]?.role ?? "main";
 
   const reachedTop =
     validSessions.length >= sessionsAtTopToIncrease &&
@@ -198,13 +200,17 @@ export function evaluateExerciseProgression(
       };
     }
 
-    const increment = loadIncrementKg[equipment] ?? 0;
+    const incrementTable =
+      exerciseRole === "main" || exerciseRole === "skill"
+        ? loadIncrementKg
+        : accessoryLoadIncrementKg;
+    const increment = incrementTable[equipment] ?? 0;
     const nextLoadKg = roundLoad(lastLoadKg + increment);
     return {
       exerciseId,
       nextLoadKg,
       nextRepTarget: repMin,
-      reason: `Semua set mencapai ${repMax} ${unitLabel}; naikkan beban +${increment} kg ke ${nextLoadKg} kg (${repMin} ${unitLabel}).`,
+      reason: `Semua set mencapai ${repMax} ${unitLabel}; naikkan beban +${increment} kg ke ${nextLoadKg} kg untuk target ${repMin} ${unitLabel}.`,
       hasHistory: true,
       action: "increase_load",
       formWarning,

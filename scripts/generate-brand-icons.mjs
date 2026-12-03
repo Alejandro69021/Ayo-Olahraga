@@ -4,13 +4,11 @@ import zlib from "zlib";
 
 const SVG_SOURCE = `<svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
   <rect x="2" y="2" width="60" height="60" rx="14" fill="#09090B" stroke="#27272A" stroke-width="2.5"/>
-  <g transform="rotate(-45 32 32)">
-    <rect x="7" y="29" width="50" height="6" rx="3" fill="#FAFAFA"/>
-    <rect x="14.5" y="16.5" width="7.5" height="31" rx="2.6" fill="#DFFF00"/>
-    <rect x="42" y="16.5" width="7.5" height="31" rx="2.6" fill="#DFFF00"/>
-    <rect x="8.5" y="21.5" width="4.5" height="21" rx="2" fill="#DFFF00"/>
-    <rect x="51" y="21.5" width="4.5" height="21" rx="2" fill="#DFFF00"/>
-  </g>
+  <rect x="14" y="14" width="10" height="36" rx="3" fill="#FAFAFA"/>
+  <rect x="14" y="40" width="36" height="10" rx="3" fill="#FAFAFA"/>
+  <rect x="30" y="14" width="20" height="7.5" rx="2.5" fill="#DFFF00"/>
+  <rect x="42.5" y="14" width="7.5" height="20" rx="2.5" fill="#DFFF00"/>
+  <rect x="29" y="26.5" width="8.5" height="8.5" rx="2.5" fill="#DFFF00"/>
 </svg>
 `;
 
@@ -55,8 +53,6 @@ function inRoundedRect(x, y, rx, ry, rw, rh, r) {
   return (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
 }
 
-const INV_SQRT2 = Math.SQRT1_2;
-
 function sampleColor(u, v, maskable) {
   const bg = [9, 9, 11, 255];
   const border = [39, 39, 42, 255];
@@ -66,20 +62,18 @@ function sampleColor(u, v, maskable) {
   if (!maskable && !inRoundedRect(u, v, 1, 1, 62, 62, 14.5)) return [0, 0, 0, 0];
   if (!maskable && !inRoundedRect(u, v, 3.2, 3.2, 57.6, 57.6, 12.2)) return border;
 
-  // Inverse rotate by +45deg around (32, 32) to match SVG rotate(-45 32 32)
-  const dx = u - 32;
-  const dy = v - 32;
-  const rx = 32 + (dx - dy) * INV_SQRT2;
-  const ry = 32 + (dx + dy) * INV_SQRT2;
+  // Volt lock-in corner bracket & precision core
+  const inVolt =
+    inRoundedRect(u, v, 30, 14, 20, 7.5, 2.5) ||
+    inRoundedRect(u, v, 42.5, 14, 7.5, 20, 2.5) ||
+    inRoundedRect(u, v, 29, 26.5, 8.5, 8.5, 2.5);
+  if (inVolt) return volt;
 
-  const inPlate =
-    inRoundedRect(rx, ry, 14.5, 16.5, 7.5, 31, 2.6) ||
-    inRoundedRect(rx, ry, 42, 16.5, 7.5, 31, 2.6) ||
-    inRoundedRect(rx, ry, 8.5, 21.5, 4.5, 21, 2) ||
-    inRoundedRect(rx, ry, 51, 21.5, 4.5, 21, 2);
-  if (inPlate) return volt;
-
-  if (inRoundedRect(rx, ry, 7, 29, 50, 6, 3)) return white;
+  // Bold white L monogram
+  const inWhiteL =
+    inRoundedRect(u, v, 14, 14, 10, 36, 3) ||
+    inRoundedRect(u, v, 14, 40, 36, 10, 3);
+  if (inWhiteL) return white;
 
   return bg;
 }
@@ -110,8 +104,9 @@ function renderIcon(size, maskable = false) {
 }
 
 fs.mkdirSync(path.join("public", "icons"), { recursive: true });
+fs.writeFileSync(path.join("src", "app", "icon.svg"), SVG_SOURCE, "utf8");
 fs.writeFileSync(path.join("public", "icons", "icon.svg"), SVG_SOURCE, "utf8");
 fs.writeFileSync(path.join("public", "icons", "icon-192.png"), renderIcon(192, true));
 fs.writeFileSync(path.join("public", "icons", "icon-512.png"), renderIcon(512, true));
 fs.writeFileSync(path.join("public", "icons", "apple-touch-icon.png"), renderIcon(180, true));
-console.log("Generated PAKAT 45-deg Barbell icons: icon.svg, icon-192.png, icon-512.png, apple-touch-icon.png");
+console.log("Generated LOCKIN brand icons: src/app/icon.svg, public/icons/icon.svg, icon-192.png, icon-512.png, apple-touch-icon.png");

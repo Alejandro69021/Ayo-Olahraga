@@ -9,10 +9,11 @@ import {
 const ALL_GOALS: readonly Goal[] = ["otot", "kekuatan", "umum", "diet"];
 
 describe("nutrition guidance", () => {
-  it("a. berat 70 kg menghasilkan 100 sampai 140 gram untuk setiap goal", () => {
-    for (const goal of ALL_GOALS) {
-      expect(proteinGramRange(70, goal)).toEqual({ min: 100, max: 140 });
-    }
+  it("a. berat 70 kg menghasilkan kisaran gram spesifik per goal (JISSN/Morton/Helms)", () => {
+    expect(proteinGramRange(70, "otot")).toEqual({ min: 110, max: 155 });
+    expect(proteinGramRange(70, "kekuatan")).toEqual({ min: 110, max: 155 });
+    expect(proteinGramRange(70, "diet")).toEqual({ min: 125, max: 170 });
+    expect(proteinGramRange(70, "umum")).toEqual({ min: 85, max: 110 });
   });
 
   it("b. input 20 dan 300 (serta nilai di luar 30-250 / non-finite) mengembalikan null", () => {
@@ -35,7 +36,7 @@ describe("nutrition guidance", () => {
 
     for (const goal of ALL_GOALS) {
       const guidance = getNutritionGuidance(goal);
-      expect(guidance.proteinPerKgRange).toEqual([1.4, 2.0]);
+      expect(guidance.proteinPerKgRange).toEqual(NUTRITION_CONFIG.proteinPerKg[goal]);
       expect(guidance.energyDirection.length).toBeGreaterThan(0);
     }
   });

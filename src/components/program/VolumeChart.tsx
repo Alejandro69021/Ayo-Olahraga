@@ -8,7 +8,7 @@ import {
   getAllSessionsOffline,
   type WorkoutSessionPayload,
 } from "@/lib/offline-storage";
-import { PROGRAM_CONFIG, type ProgramPlan } from "@/lib/program/program-types";
+import { type ProgramPlan } from "@/lib/program/program-types";
 import { getActivePlan } from "@/lib/program/storage";
 import { compareWeeklyMuscleVolume } from "@/lib/program/volume";
 
@@ -108,7 +108,7 @@ export const VolumeChart: React.FC = () => {
             </span>
           </div>
           <p className="text-xs text-zinc-400">
-            Log nyata 7 hari terakhir (utama 1 set, pendukung {PROGRAM_CONFIG.secondaryMuscleWeight} set) dibanding target rencana.
+            Log 7 hari terakhir dibanding target mingguan.
           </p>
         </div>
 
@@ -124,7 +124,7 @@ export const VolumeChart: React.FC = () => {
               {plan.weeks.map((week) => (
                 <option key={week.weekIndex} value={week.weekIndex}>
                   Target Minggu {week.weekIndex}
-                  {week.isDeload ? " (Deload)" : ""}
+                  {week.isDeload ? " · Deload" : ""}
                 </option>
               ))}
             </select>
@@ -175,7 +175,7 @@ export const VolumeChart: React.FC = () => {
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-400">
             <span>
-              {summary.sessionsInWindowCount} sesi • {summary.completedSetsInWindow} set selesai (7 hari terakhir)
+              {summary.sessionsInWindowCount} sesi · {summary.completedSetsInWindow} set tuntas minggu ini
             </span>
             {!plan && (
               <span className="text-zinc-500">

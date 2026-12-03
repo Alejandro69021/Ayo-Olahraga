@@ -1,6 +1,6 @@
 {
-  "name": "PAKAT",
-  "short_name": "PAKAT",
+  "name": "LOCKIN",
+  "short_name": "LOCKIN",
   "description": "Next-gen offline-first fitness tracker, biomechanical heatmap, and smart progressive overload",
   "start_url": "/tracker",
   "display": "standalone",

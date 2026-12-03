@@ -128,11 +128,16 @@ export const PROGRAM_CONFIG = {
 
   /** Panjang mesosiklus: 4 minggu akumulasi + 1 minggu deload (blok 4–6 minggu + deload wajib, pola RP). */
   mesocycleWeeks: 5,
-  /** Volume minggu deload terhadap volume minggu terakhir akumulasi. Beban tetap. Heuristik. */
+  /** Volume minggu deload terhadap volume minggu terakhir akumulasi. Beban tetap / turun ~10%. */
   deloadVolumeFactor: 0.5,
+  /** Target RIR minggu deload (konsensus deloading: RIR 4 jauh dari failure untuk pemulihan CNS). */
+  deloadRir: 4,
 
   /** Batas set efektif satu otot dalam satu sesi. Heuristik. */
   maxSetsPerMusclePerSession: 8,
+
+  /** Batas maksimum gerakan berkelelahan sistemik/aksial tinggi (fatigue 3) dalam satu sesi. */
+  maxHighFatiguePerSession: 2,
 
   /** Batas minimum set per gerakan pada minggu akumulasi (non-deload). Heuristik. */
   minSetsPerExercise: 2,
@@ -157,6 +162,8 @@ export const PROGRAM_CONFIG = {
   /** Progresi ganda: naikkan repetisi dulu; bila semua set mencapai batas atas, naikkan beban. */
   progression: {
     loadIncrementKg: { barbell: 2.5, dumbbell: 2, kettlebell: 4, plate: 2.5, bodyweight: 0 } satisfies Record<EquipmentId, number>,
+    /** Kenaikan beban lebih kecil untuk gerakan isolasi/aksesori agar realistis di gym. */
+    accessoryLoadIncrementKg: { barbell: 2.5, dumbbell: 1, kettlebell: 2, plate: 1.25, bodyweight: 0 } satisfies Record<EquipmentId, number>,
     /** Bila batas atas tercapai di semua set pada sesi ini, naikkan beban pada sesi berikutnya. */
     sessionsAtTopToIncrease: 1,
     /** Turunkan beban bila repetisi jatuh di bawah batas bawah di ≥ separuh set dua sesi berturut-turut. */
@@ -177,13 +184,13 @@ export interface SessionTemplate {
 
 const FB_A: SessionTemplate = { label: "Full Body A", muscles: ["QUADRICEPS", "CHEST", "BACK", "SHOULDERS", "ABDOMINALS", "BICEPS"] };
 const FB_B: SessionTemplate = { label: "Full Body B", muscles: ["HAMSTRINGS", "GLUTES", "BACK", "CHEST", "TRICEPS", "CALVES"] };
-const FB_C: SessionTemplate = { label: "Full Body C", muscles: ["QUADRICEPS", "BACK", "SHOULDERS", "CHEST", "BICEPS", "TRICEPS"] };
+const FB_C: SessionTemplate = { label: "Full Body C", muscles: ["QUADRICEPS", "HAMSTRINGS", "BACK", "CHEST", "SHOULDERS", "ABDOMINALS"] };
 const UP_A: SessionTemplate = { label: "Upper A", muscles: ["CHEST", "BACK", "SHOULDERS", "BICEPS", "TRICEPS"] };
 const UP_B: SessionTemplate = { label: "Upper B", muscles: ["BACK", "CHEST", "SHOULDERS", "TRICEPS", "BICEPS"] };
 const LO_A: SessionTemplate = { label: "Lower A", muscles: ["QUADRICEPS", "HAMSTRINGS", "GLUTES", "CALVES", "ABDOMINALS"] };
-const LO_B: SessionTemplate = { label: "Lower B", muscles: ["HAMSTRINGS", "QUADRICEPS", "GLUTES", "CALVES", "ABDOMINALS"] };
+const LO_B: SessionTemplate = { label: "Lower B", muscles: ["HAMSTRINGS", "QUADRICEPS", "GLUTES", "CALVES", "OBLIQUES"] };
 const PUSH: SessionTemplate = { label: "Push", muscles: ["CHEST", "SHOULDERS", "TRICEPS"] };
-const PULL: SessionTemplate = { label: "Pull", muscles: ["BACK", "BICEPS", "FOREARMS"] };
+const PULL: SessionTemplate = { label: "Pull", muscles: ["BACK", "TRAPS", "BICEPS", "FOREARMS"] };
 const LEGS: SessionTemplate = { label: "Legs", muscles: ["QUADRICEPS", "HAMSTRINGS", "GLUTES", "CALVES", "ABDOMINALS"] };
 
 export const SPLIT_TEMPLATES: Record<2 | 3 | 4 | 5 | 6, readonly SessionTemplate[]> = {
@@ -199,5 +206,40 @@ export const JOINT_LABEL_ID: Record<JointAreaKey, string> = {
 };
 
 export const GOAL_LABEL_ID: Record<Goal, string> = {
-  otot: "Menambah otot (bulking)", diet: "Menurunkan lemak (diet)", kekuatan: "Meningkatkan kekuatan", umum: "Kebugaran umum",
+  otot: "Menambah Otot",
+  diet: "Menurunkan Lemak",
+  kekuatan: "Meningkatkan Kekuatan",
+  umum: "Kebugaran Umum",
+};
+
+export const EQUIPMENT_LABEL_ID: Record<EquipmentId, string> = {
+  barbell: "Barbell",
+  dumbbell: "Dumbbell",
+  bodyweight: "Berat Badan",
+  kettlebell: "Kettlebell",
+  plate: "Weight Plate",
+};
+
+export const MUSCLE_LABEL_ID: Record<MuscleKey, string> = {
+  CHEST: "Dada",
+  BACK: "Punggung",
+  SHOULDERS: "Bahu",
+  BICEPS: "Biceps",
+  TRICEPS: "Triceps",
+  QUADRICEPS: "Paha Depan",
+  HAMSTRINGS: "Paha Belakang",
+  GLUTES: "Bokong",
+  CALVES: "Betis",
+  ABDOMINALS: "Perut",
+  OBLIQUES: "Perut Samping",
+  FOREARMS: "Lengan Bawah",
+  TRAPS: "Trapezius",
+};
+
+export const SPLIT_SUMMARY_ID: Record<2 | 3 | 4 | 5 | 6, { name: string; scheduleHint: string }> = {
+  2: { name: "Full Body A/B", scheduleHint: "Saran hari: Sen & Kam · jeda 48–72 jam" },
+  3: { name: "Full Body A/B/C", scheduleHint: "Saran hari: Sen, Rab, Jum · jeda 48 jam" },
+  4: { name: "Upper / Lower", scheduleHint: "Saran hari: Sen, Sel, Kam, Jum" },
+  5: { name: "Upper/Lower + Push Pull Legs", scheduleHint: "Saran hari: Sen, Sel, Kam, Jum, Sab" },
+  6: { name: "Push Pull Legs 2x", scheduleHint: "Saran hari: Sen–Sab · Minggu istirahat" },
 };
