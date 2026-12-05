@@ -1,0 +1,5 @@
+[build.environment]
+  # GEMINI_VISION_MODEL holds a public model name (e.g. "gemini-2.5-flash"), not a credential.
+  # The same string is hardcoded in server code, so it lands in the Next.js build cache and
+  # trips secrets scanning. Exclude only this key; GEMINI_API_KEY is still scanned.
+  SECRETS_SCAN_OMIT_KEYS = "GEMINI_VISION_MODEL"
