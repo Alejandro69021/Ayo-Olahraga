@@ -163,7 +163,7 @@ export default function FeedbackPanel({
       {/* BARIS KEDUA: Privasi (satu baris kecil di bawah, per Requirement 8) */}
       <div className="text-[10px] text-zinc-400 font-sans flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 border-t border-zinc-800/50 pt-1.5 pb-[env(safe-area-inset-bottom)] leading-snug">
         <span className="truncate">
-          Privasi: Pemrosesan visual 100% lokal di browser, tanpa video dikirim ke server.
+          100% lokal di perangkat, video tidak dikirim.
         </span>
         {banner && (
           <span className="text-amber-400/90 font-medium ml-2 shrink-0">{banner}</span>

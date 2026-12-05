@@ -30,10 +30,10 @@ interface WorkoutSummaryModalProps {
 type StoryTheme = "muscle-map" | "transparent" | "editorial" | "receipt";
 
 const STORY_THEMES: { id: StoryTheme; label: string; hint: string }[] = [
-  { id: "muscle-map", label: "Peta Otot", hint: "Peta anatomi otot depan & belakang yang menyala sesuai sesi latihanmu" },
-  { id: "transparent", label: "Stiker", hint: "Overlay bersih di atas foto latihanmu atau PNG transparan" },
-  { id: "editorial", label: "Editorial", hint: "Poster gelap minimalis LOKCIN dengan hierarki angka besar" },
-  { id: "receipt", label: "Struk Gym", hint: "Struk latihan bersih bergaya kertas thermal dengan barcode" },
+  { id: "muscle-map", label: "Peta Otot", hint: "Peta otot aktif sesi ini" },
+  { id: "transparent", label: "Stiker", hint: "Stiker transparan siap tempel di foto" },
+  { id: "editorial", label: "Editorial", hint: "Poster ringkas angka utama" },
+  { id: "receipt", label: "Struk Gym", hint: "Struk latihan bergaya thermal" },
 ];
 
 const EXERCISE_LOOKUP = new Map(EXERCISES_DATABASE.map((e) => [e.id, e]));
@@ -983,7 +983,7 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
                 </div>
 
                 <div className="space-y-2 my-auto py-2">
-                  {completedExercises.slice(0, 5).map((ex) => {
+                  {(completedExercises.length > 0 ? completedExercises : session.exercises).slice(0, 5).map((ex) => {
                     const doneSets = ex.sets.filter((s) => s.completed);
                     const maxW = Math.max(0, ...doneSets.map((s) => Number(s.weight) || 0));
                     return (

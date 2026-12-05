@@ -959,14 +959,14 @@ export default function HomePage() {
                 </h1>
                 
               </div>
-              <p className="text-[11px] text-zinc-400 mt-1 font-sans leading-none">
-                Pelacak beban, peta otot interaktif, dan progressive overload.
+              <p className={`text-[11px] text-zinc-400 mt-1 font-sans leading-none ${currentStep === 4 ? "hidden sm:block" : ""}`}>
+                Tracker beban & progres latihan.
               </p>
             </div>
           </div>
 
           {/* Global Action Bar */}
-          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 w-full sm:w-auto sm:justify-end">
+          <div className={`${currentStep === 4 ? "hidden sm:flex" : "grid grid-cols-2 sm:flex"} sm:flex-wrap items-center gap-1.5 w-full sm:w-auto sm:justify-end`}>
             <Link
               href="/"
               className="flex items-center justify-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl bg-transparent hover:bg-[#18181B] border border-white/[0.08] hover:border-white/20 text-zinc-400 hover:text-white text-xs font-metric font-bold uppercase tracking-wide transition-colors"
@@ -1192,7 +1192,7 @@ export default function HomePage() {
                     ALAT YANG TERSEDIA HARI INI
                   </h2>
                   <p className="text-xs text-zinc-400 mt-0.5 font-sans">
-                    Ketuk kartu di bawah untuk memilih atau menonaktifkan alat.
+                    Pilih alat yang tersedia hari ini.
                   </p>
                 </div>
 
@@ -1513,7 +1513,7 @@ export default function HomePage() {
                     type="button"
                     onClick={() => setCurrentExerciseIndex((prev) => Math.max(0, prev - 1))}
                     aria-label="Latihan Sebelumnya"
-                    className="absolute left-1 sm:left-2 top-1/2 -translate-y-1/2 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#18181B] hover:bg-zinc-800 active:scale-95 text-white border border-white/15 flex items-center justify-center transition-colors"
+                    className="hidden md:flex absolute left-2 top-1/2 -translate-y-1/2 z-30 w-11 h-11 rounded-full bg-[#18181B] hover:bg-zinc-800 active:scale-95 text-white border border-white/15 items-center justify-center transition-colors"
                   >
                     <ChevronLeft className="w-5 h-5 stroke-[2.5]" />
                   </button>
@@ -1524,7 +1524,7 @@ export default function HomePage() {
                     type="button"
                     onClick={() => setCurrentExerciseIndex((prev) => Math.min(selectedWorkoutList.length - 1, prev + 1))}
                     aria-label="Latihan Berikutnya"
-                    className="absolute right-1 sm:right-2 top-1/2 -translate-y-1/2 z-30 w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#18181B] hover:bg-zinc-800 active:scale-95 text-white border border-white/15 flex items-center justify-center transition-colors"
+                    className="hidden md:flex absolute right-2 top-1/2 -translate-y-1/2 z-30 w-11 h-11 rounded-full bg-[#18181B] hover:bg-zinc-800 active:scale-95 text-white border border-white/15 items-center justify-center transition-colors"
                   >
                     <ChevronRight className="w-5 h-5 stroke-[2.5]" />
                   </button>
@@ -1532,7 +1532,7 @@ export default function HomePage() {
 
                 {/* Sliding Cards Track with Math-Exact Symmetric Peeking (90% mobile, 78% desktop) */}
                 <div
-                  className="flex transition-transform duration-500 ease-out will-change-transform items-start [--card-w:90%] sm:[--card-w:78%] [--card-offset:5%] sm:[--card-offset:11%] [--card-gap:10px] sm:[--card-gap:14px]"
+                  className="flex transition-transform duration-500 ease-out will-change-transform items-start [--card-w:100%] md:[--card-w:78%] [--card-offset:0%] md:[--card-offset:11%] [--card-gap:12px] md:[--card-gap:14px]"
                   style={{
                     transform: `translateX(calc(var(--card-offset) - ${currentExerciseIndex} * (var(--card-w) + var(--card-gap))))`,
                   }}
@@ -1826,7 +1826,7 @@ export default function HomePage() {
                                     placeholder={
                                       prevLog?.note
                                         ? `Catatan sebelumnya: ${prevLog.note}`
-                                        : "Tambah catatan gerakan, misalnya tinggi bangku atau grip..."
+                                        : "Catatan grip, bangku, atau tempo..."
                                     }
                                     className="w-full bg-transparent text-xs text-zinc-200 placeholder:text-zinc-500 focus:outline-none"
                                   />
@@ -2116,39 +2116,18 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Bottom Navigation & Skip Without Tracking Link */}
-              <div className="flex items-center justify-between pt-1 px-1">
-                {currentExerciseIndex > 0 ? (
+              {/* Bottom Previous Navigation */}
+              {currentExerciseIndex > 0 && (
+                <div className="flex items-center justify-start pt-1 px-1">
                   <button
                     type="button"
                     onClick={() => setCurrentExerciseIndex((prev) => Math.max(0, prev - 1))}
                     className="text-xs font-semibold text-zinc-400 hover:text-white flex items-center gap-1.5 py-1.5 transition-colors"
                   >
-                    <span>← Gerakan Sebelumnya</span>
+                    <span>← Sebelumnya</span>
                   </button>
-                ) : (
-                  <div />
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (currentExerciseIndex < selectedWorkoutList.length - 1) {
-                      setCurrentExerciseIndex((prev) => prev + 1);
-                    } else {
-                      finishWorkoutSession();
-                    }
-                  }}
-                  className="text-xs font-semibold text-zinc-400 hover:text-lime-400 flex items-center gap-1.5 ml-auto py-1.5 transition-colors group"
-                >
-                  <span className="underline-offset-4 group-hover:underline">
-                    {currentExerciseIndex < selectedWorkoutList.length - 1
-                      ? "Lanjut tanpa mengisi tracking"
-                      : "Selesaikan sesi tanpa mengisi tracking"}
-                  </span>
-                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                </button>
-              </div>
+                </div>
+              )}
             </section>
           )}
         </>
