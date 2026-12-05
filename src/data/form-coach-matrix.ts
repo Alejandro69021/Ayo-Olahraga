@@ -16,6 +16,7 @@
 
 import type { FormReferenceId } from "./form-references";
 import { EXPANDED_EXERCISES } from "./expanded-exercises";
+import { CABLE_MACHINE_EXERCISES } from "./cable-machine-exercises";
 
 export type CoachTier = "A" | "B" | "C";
 export type CoachView = "samping" | "depan";
@@ -289,8 +290,8 @@ export const FORM_COACH_MATRIX: readonly FormCoachEntry[] = [
     checks: [CK.upperArmFixed, CK.pressLockout], notScored: ["Siku melebar ke samping hanya terbaca dari depan.", "Lintasan dumbel tidak dilacak."],
     readingRefs: [], honestNote: "Tidak ada jurnal peer-reviewed terverifikasi untuk kriteria form gerakan ini; semua cek berstatus praktik pelatih." },
 
-  // ===== KATALOG EKSPANSI (108 GERAKAN TAMBAHAN TERVERIFIKASI) =====
-  ...EXPANDED_EXERCISES.map((ex): FormCoachEntry => {
+  // ===== KATALOG EKSPANSI & CABLE MACHINE =====
+  ...[...EXPANDED_EXERCISES, ...CABLE_MACHINE_EXERCISES].map((ex): FormCoachEntry => {
     const family = ex.formCoach?.ruleSetId ?? "squat";
     const primaryView: CoachView = ex.formCoach?.view === "front" ? "depan" : "samping";
     const mode: "reps" | "hold" = ex.trackingMode === "time" ? "hold" : "reps";

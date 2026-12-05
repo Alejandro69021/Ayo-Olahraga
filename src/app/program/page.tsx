@@ -28,6 +28,14 @@ export default function ProgramPage() {
 
         <div className="flex items-center gap-2">
           <Link
+            href="/progress"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-200 hover:text-white transition-colors min-h-[44px]"
+            title="Lihat grafik progres, streak, dan laporan bulanan"
+          >
+            <BarChart3 className="w-3.5 h-3.5 text-[#DFFF00]" />
+            <span>Progres</span>
+          </Link>
+          <Link
             href="/"
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-300 hover:text-white transition-colors min-h-[44px]"
             title="Ke Beranda Landing Page"

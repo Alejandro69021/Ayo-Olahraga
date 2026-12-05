@@ -9,7 +9,7 @@
 // ───────────── Dasar ─────────────
 export type Goal = "otot" | "diet" | "kekuatan" | "umum";
 export type Level = "Pemula" | "Menengah" | "Lanjutan"; // sama dengan ExerciseDetail.difficulty
-export type EquipmentId = "barbell" | "dumbbell" | "bodyweight" | "kettlebell" | "plate";
+export type EquipmentId = "barbell" | "dumbbell" | "bodyweight" | "kettlebell" | "plate" | "cable_machine";
 export type MuscleKey =
   | "CHEST" | "BACK" | "SHOULDERS" | "BICEPS" | "TRICEPS" | "QUADRICEPS" | "HAMSTRINGS"
   | "GLUTES" | "CALVES" | "ABDOMINALS" | "OBLIQUES" | "FOREARMS" | "TRAPS"; // = ExerciseAttributeValueEnum
@@ -161,9 +161,9 @@ export const PROGRAM_CONFIG = {
 
   /** Progresi ganda: naikkan repetisi dulu; bila semua set mencapai batas atas, naikkan beban. */
   progression: {
-    loadIncrementKg: { barbell: 2.5, dumbbell: 2, kettlebell: 4, plate: 2.5, bodyweight: 0 } satisfies Record<EquipmentId, number>,
+    loadIncrementKg: { barbell: 2.5, dumbbell: 2, kettlebell: 4, plate: 2.5, cable_machine: 2.5, bodyweight: 0 } satisfies Record<EquipmentId, number>,
     /** Kenaikan beban lebih kecil untuk gerakan isolasi/aksesori agar realistis di gym. */
-    accessoryLoadIncrementKg: { barbell: 2.5, dumbbell: 1, kettlebell: 2, plate: 1.25, bodyweight: 0 } satisfies Record<EquipmentId, number>,
+    accessoryLoadIncrementKg: { barbell: 2.5, dumbbell: 1, kettlebell: 2, plate: 1.25, cable_machine: 2.5, bodyweight: 0 } satisfies Record<EquipmentId, number>,
     /** Bila batas atas tercapai di semua set pada sesi ini, naikkan beban pada sesi berikutnya. */
     sessionsAtTopToIncrease: 1,
     /** Turunkan beban bila repetisi jatuh di bawah batas bawah di ≥ separuh set dua sesi berturut-turut. */
@@ -218,6 +218,7 @@ export const EQUIPMENT_LABEL_ID: Record<EquipmentId, string> = {
   bodyweight: "Berat Badan",
   kettlebell: "Kettlebell",
   plate: "Weight Plate",
+  cable_machine: "Cable & Machine",
 };
 
 export const MUSCLE_LABEL_ID: Record<MuscleKey, string> = {

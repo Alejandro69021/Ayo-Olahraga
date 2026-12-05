@@ -1,11 +1,12 @@
 import { ExerciseAttributeValueEnum } from "@/components/muscles/types";
 import { NEW_EXERCISES } from "./new-exercises";
 import { EXPANDED_EXERCISES } from "./expanded-exercises";
+import { CABLE_MACHINE_EXERCISES } from "./cable-machine-exercises";
 
 export interface ExerciseDetail {
   id: string;
   name: string;
-  equipment: "barbell" | "dumbbell" | "bodyweight" | "kettlebell" | "plate";
+  equipment: "barbell" | "dumbbell" | "bodyweight" | "kettlebell" | "plate" | "cable_machine";
   equipmentLabel: string;
   primaryMuscle: ExerciseAttributeValueEnum;
   primaryMuscleCode: string;
@@ -1917,4 +1918,5 @@ export const EXERCISES_DATABASE: ExerciseDetail[] = [
   ...BASE_EXERCISES,
   ...NEW_EXERCISES,
   ...EXPANDED_EXERCISES,
+  ...CABLE_MACHINE_EXERCISES,
 ];

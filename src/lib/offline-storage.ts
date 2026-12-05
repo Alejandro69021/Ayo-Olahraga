@@ -4,6 +4,8 @@
  * Allows logging workout sets offline in gym basements with zero packet loss.
  */
 
+export type WorkoutSetType = "working" | "warmup" | "drop" | "failure";
+
 export interface LoggedSet {
   id: number;
   exerciseId: string;
@@ -13,6 +15,8 @@ export interface LoggedSet {
   reps: number;
   completed: boolean;
   timestamp: number;
+  setType?: WorkoutSetType;
+  isPR?: boolean;
   formSummary?: {
     repsAnalyzed: number;
     avgScore: number;
@@ -33,6 +37,8 @@ export interface WorkoutSessionPayload {
     id: string;
     name: string;
     sets: LoggedSet[];
+    note?: string;
+    supersetGroup?: string;
     primaryMuscle?: string;
     secondaryMuscles?: string[];
   }[];
@@ -256,17 +262,27 @@ export function getRecommendedWeightAndReps(
       const completedSets = match.sets.filter((s) => s.completed);
       if (completedSets.length > 0) {
         const lastSet = completedSets[completedSets.length - 1];
-        // If last set achieved >= 10 reps, suggest micro-load +2.5kg
-        if (lastSet.reps >= 10) {
+        const lastWeight = Number(lastSet.weight) || 0;
+        const lastReps = Number(lastSet.reps) || defaultReps;
+        // Bodyweight tanpa beban luar progresif lewat tambahan +1 repetisi
+        if (lastWeight <= 0) {
           return {
-            weight: Number(lastSet.weight) + 2.5,
+            weight: 0,
+            reps: lastReps + 1,
+            isProgressiveIncrease: false,
+          };
+        }
+        // Beban luar dengan >= 10 repetisi naik beban mikro +2.5kg
+        if (lastReps >= 10) {
+          return {
+            weight: lastWeight + 2.5,
             reps: 8,
             isProgressiveIncrease: true,
           };
         }
         return {
-          weight: Number(lastSet.weight),
-          reps: Number(lastSet.reps) + 1,
+          weight: lastWeight,
+          reps: lastReps + 1,
           isProgressiveIncrease: false,
         };
       }

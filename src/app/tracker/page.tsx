@@ -30,14 +30,20 @@ import {
   Camera,
   Calendar,
   ArrowLeft,
-  Square
+  Square,
+  Calculator,
+  Flame,
+  Link2,
+  StickyNote
 } from "lucide-react";
+import { toast } from "sonner";
 import { BodyAnatomyMap, ExerciseAttributeValueEnum, MUSCLE_GROUPS } from "@/components/BodyAnatomyMap";
 import { TutorialModal } from "@/components/TutorialModal";
 import { FormCoachModal } from "@/components/form-coach/FormCoachModal";
 import { WorkoutSummaryModal } from "@/components/WorkoutSummaryModal";
 import { FitnessTools } from "@/components/FitnessTools";
 import { ProFeatureModal } from "@/components/ProFeatureModal";
+import { PlateCalculatorModal } from "@/components/PlateCalculatorModal";
 import { ChunkyStepper } from "@/components/ChunkyStepper";
 import { EquipmentCard } from "@/components/EquipmentCard";
 import {
@@ -54,8 +60,16 @@ import {
   saveWorkoutSessionOffline,
   getAllSessionsOffline,
   getRecommendedWeightAndReps,
-  WorkoutSessionPayload
+  type WorkoutSessionPayload,
+  type WorkoutSetType,
 } from "@/lib/offline-storage";
+import {
+  SET_TYPE_META,
+  cycleSetType,
+  detectLivePersonalRecord,
+  generateWarmupSets,
+  getPreviousExerciseLog,
+} from "@/lib/workout-logging";
 import {
   buildBalancedWorkoutList,
   filterAndSortExercises,
@@ -102,6 +116,8 @@ function buildInitialSets(
         reps: defaultReps,
         elapsedSeconds: 0,
         completed: false,
+        setType: "working" as WorkoutSetType,
+        isPR: false,
         isProgressive: ex.equipment !== "bodyweight" && setNumber === 1 ? isProgressiveIncrease : false,
       };
     });
@@ -135,6 +151,7 @@ export default function HomePage() {
     "bodyweight",
     "kettlebell",
     "plate",
+    "cable_machine",
   ]);
 
   // Step 2: Muscles Selection
@@ -164,6 +181,15 @@ export default function HomePage() {
   } | null>(null);
   const [exerciseTrackingModes, setExerciseTrackingModes] = useState<Record<string, "reps" | "time">>({});
   const [showExtraWeightForBw, setShowExtraWeightForBw] = useState<Record<string, boolean>>({});
+  const [exerciseNotes, setExerciseNotes] = useState<Record<string, string>>({});
+  const [showNoteInput, setShowNoteInput] = useState<Record<string, boolean>>({});
+  const [supersetGroups, setSupersetGroups] = useState<Record<string, string>>({});
+  const [plateCalcTarget, setPlateCalcTarget] = useState<{
+    exerciseId: string;
+    exerciseName: string;
+    setId: number;
+    initialWeightKg: number;
+  } | null>(null);
 
   // Automated Rest Timer State
   const [restTimer, setRestTimer] = useState<{
@@ -267,14 +293,14 @@ export default function HomePage() {
       id: "barbell",
       name: "Barbell",
       subtitle: "Tongkat & Plat Beban",
-      desc: "Latihan beban kompaun untuk kekuatan maksimal dan densitas otot.",
+      desc: "Latihan beban kompaun untuk kekuatan maksimal dan massa otot.",
       IconComponent: BarbellIcon,
     },
     {
       id: "dumbbell",
       name: "Dumbbell",
       subtitle: "Beban Bebas Unilateral",
-      desc: "Rentang gerak lebih dalam, mengoreksi ketimpangan otot kiri-kanan.",
+      desc: "Rentang gerak lebih dalam dan seimbangkan otot kiri-kanan.",
       IconComponent: DumbbellIcon,
     },
     {
@@ -288,25 +314,55 @@ export default function HomePage() {
       id: "kettlebell",
       name: "Kettlebell",
       subtitle: "Beban Besi Balistik",
-      desc: "Daya ledak panggul, pembakaran lemak intensif, dan kekuatan grip.",
+      desc: "Daya ledak panggul, stamina intensif, dan kekuatan grip.",
       IconComponent: KettlebellIcon,
     },
     {
       id: "plate",
       name: "Weight Plate",
       subtitle: "Beban Plat Bulat",
-      desc: "Rotasi torsi batang tubuh, kekuatan genggaman, dan mobilitas bahu.",
+      desc: "Rotasi inti tubuh, kekuatan genggaman, dan mobilitas bahu.",
       IconComponent: PlateIcon,
     },
     {
       id: "cable_machine",
       name: "Cable & Machine",
       subtitle: "Mesin Katrol & Smith Machine",
-      desc: "Isolasi hipertrofi dengan kurva resistensi stabil di seluruh rentang gerak.",
+      desc: "Isolasi hipertrofi dengan kurva resistensi stabil di seluruh gerak.",
       IconComponent: CableMachineIcon,
-      locked: true,
     },
   ];
+
+  const equipmentCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    EXERCISES_DATABASE.forEach((ex) => {
+      counts[ex.equipment] = (counts[ex.equipment] || 0) + 1;
+    });
+    return counts;
+  }, []);
+
+  const matchingEquipmentExerciseCount = useMemo(() => {
+    return EXERCISES_DATABASE.filter((ex) => selectedEquipments.includes(ex.equipment)).length;
+  }, [selectedEquipments]);
+
+  const equipmentPresets: { label: string; ids: string[] }[] = [
+    {
+      label: "Semua",
+      ids: ["barbell", "dumbbell", "bodyweight", "kettlebell", "plate", "cable_machine"],
+    },
+    {
+      label: "Rumahan",
+      ids: ["dumbbell", "bodyweight"],
+    },
+    {
+      label: "Tanpa Alat",
+      ids: ["bodyweight"],
+    },
+  ];
+
+  const isPresetActive = (ids: string[]) =>
+    ids.length === selectedEquipments.length &&
+    ids.every((id) => selectedEquipments.includes(id));
 
   const toggleEquipment = (id: string) => {
     setSelectedEquipments((prev) =>
@@ -448,6 +504,29 @@ export default function HomePage() {
     const mode = getExerciseMode(exercise);
     setRunningSet(null);
 
+    const existingList = activeSets[exercise.id] || [];
+    const targetBefore = existingList.find((s) => s.id === setId);
+    const resolvedReps =
+      targetBefore && mode === "time" && elapsed >= 3
+        ? elapsed
+        : targetBefore?.reps ?? 0;
+    const prHit = targetBefore
+      ? detectLivePersonalRecord(
+          exercise.id,
+          {
+            weight: Number(targetBefore.weight) || 0,
+            reps: Number(resolvedReps) || 0,
+            setType: targetBefore.setType,
+          },
+          offlineSessions,
+          existingList.filter((s) => s.completed && s.id !== setId)
+        )
+      : null;
+
+    if (prHit) {
+      toast.success(`${exercise.name} · ${prHit.headline}`);
+    }
+
     setActiveSets((prev) => {
       const current = prev[exercise.id] || [];
       const updated = current.map((s) => {
@@ -457,6 +536,7 @@ export default function HomePage() {
             elapsedSeconds: elapsed,
             reps: mode === "time" && elapsed >= 3 ? elapsed : s.reps,
             completed: true,
+            isPR: Boolean(prHit),
           };
         }
         return s;
@@ -480,25 +560,51 @@ export default function HomePage() {
     });
   };
 
-  // Toggle Set Complete -> Automatically Triggers Rest Timer
+  // Toggle Set Complete -> Automatically Triggers Rest Timer & Live PR Detection
   const toggleSetComplete = (exerciseId: string, setId: number) => {
     if (runningSet && runningSet.exerciseId === exerciseId && runningSet.setId === setId) {
       setRunningSet(null);
     }
+
+    const existingList = activeSets[exerciseId] || [];
+    const targetBefore = existingList.find((s) => s.id === setId);
+    const willComplete = targetBefore ? !targetBefore.completed : false;
+    const exerciseDetail = selectedWorkoutList.find((e) => e.id === exerciseId);
+    const prHit =
+      willComplete && targetBefore
+        ? detectLivePersonalRecord(
+            exerciseId,
+            {
+              weight: Number(targetBefore.weight) || 0,
+              reps: Number(targetBefore.reps) || 0,
+              setType: targetBefore.setType,
+            },
+            offlineSessions,
+            existingList.filter((s) => s.completed && s.id !== setId)
+          )
+        : null;
+
+    if (prHit) {
+      toast.success(`${exerciseDetail?.name ?? "Rekor Baru"} · ${prHit.headline}`);
+    }
+
     setActiveSets((prev) => {
       const current = prev[exerciseId] || [];
       const updated = current.map((s) => {
         if (s.id === setId) {
           const nextCompleted = !s.completed;
           if (nextCompleted) {
-            // Trigger Automated Rest Timer
             setRestTimer({
               active: true,
               seconds: 90,
               initial: 90,
             });
           }
-          return { ...s, completed: nextCompleted };
+          return {
+            ...s,
+            completed: nextCompleted,
+            isPR: nextCompleted ? Boolean(prHit) : false,
+          };
         }
         return s;
       });
@@ -517,6 +623,154 @@ export default function HomePage() {
       }
 
       return { ...prev, [exerciseId]: updated };
+    });
+  };
+
+  // Fase 1: Workout Set Types, Add/Remove Sets, Warmup Sets, Previous Autofill, Supersets
+  const handleCycleSetType = (exerciseId: string, setId: number) => {
+    setActiveSets((prev) => {
+      const current = prev[exerciseId] || [];
+      return {
+        ...prev,
+        [exerciseId]: current.map((s) =>
+          s.id === setId ? { ...s, setType: cycleSetType(s.setType) } : s
+        ),
+      };
+    });
+  };
+
+  const handleAddSet = (exercise: ExerciseDetail) => {
+    setActiveSets((prev) => {
+      const current = prev[exercise.id] || [];
+      const last = current[current.length - 1];
+      const nextId =
+        current.reduce((maxId, s) => Math.max(maxId, Number(s.id) || 0), 0) + 1;
+      const newSet = {
+        id: nextId,
+        setNumber: current.length + 1,
+        weight: last ? last.weight : exercise.equipment === "bodyweight" ? 0 : 20,
+        reps: last ? last.reps : getExerciseMode(exercise) === "time" ? 45 : 10,
+        elapsedSeconds: 0,
+        completed: false,
+        setType: "working" as WorkoutSetType,
+        isPR: false,
+        isProgressive: false,
+      };
+      return {
+        ...prev,
+        [exercise.id]: [...current, newSet],
+      };
+    });
+  };
+
+  const handleRemoveSet = (exerciseId: string, setId: number) => {
+    if (runningSet && runningSet.exerciseId === exerciseId && runningSet.setId === setId) {
+      setRunningSet(null);
+    }
+    setActiveSets((prev) => {
+      const current = prev[exerciseId] || [];
+      if (current.length <= 1) return prev;
+      const filtered = current
+        .filter((s) => s.id !== setId)
+        .map((s, idx) => ({ ...s, setNumber: idx + 1 }));
+      return {
+        ...prev,
+        [exerciseId]: filtered,
+      };
+    });
+  };
+
+  const handleInsertWarmupSets = (exercise: ExerciseDetail) => {
+    const current = activeSets[exercise.id] || [];
+    const hasUncompletedWarmup = current.some((s) => (s.setType ?? "working") === "warmup" && !s.completed);
+    if (hasUncompletedWarmup) {
+      setActiveSets((prev) => {
+        const list = (prev[exercise.id] || []).filter((s) => !((s.setType ?? "working") === "warmup" && !s.completed));
+        return { ...prev, [exercise.id]: list.map((s, idx) => ({ ...s, setNumber: idx + 1 })) };
+      });
+      toast.info("Set pemanasan dihapus.");
+      return;
+    }
+    const firstWorking =
+      current.find((s) => (s.setType ?? "working") === "working") ?? current[0];
+    const workingWeight = Number(firstWorking?.weight) || 0;
+    if (workingWeight <= 0) {
+      toast.error("Isi beban kerja terlebih dahulu untuk menghitung set pemanasan.");
+      return;
+    }
+
+    const minFloor = exercise.equipment === "barbell" ? 20 : 5;
+    const warmups = generateWarmupSets(workingWeight, minFloor);
+    if (warmups.length === 0) {
+      toast.error("Beban kerja terlalu ringan untuk set pemanasan otomatis.");
+      return;
+    }
+
+    setActiveSets((prev) => {
+      const list = prev[exercise.id] || [];
+      const maxId = list.reduce((m, s) => Math.max(m, Number(s.id) || 0), 0);
+      const newWarmupRows = warmups.map((w, idx) => ({
+        id: maxId + idx + 1,
+        setNumber: idx + 1,
+        weight: w.weight,
+        reps: w.reps,
+        elapsedSeconds: 0,
+        completed: false,
+        setType: "warmup" as WorkoutSetType,
+        isPR: false,
+        isProgressive: false,
+      }));
+      const merged = [...newWarmupRows, ...list].map((s, idx) => ({
+        ...s,
+        setNumber: idx + 1,
+      }));
+      return { ...prev, [exercise.id]: merged };
+    });
+    toast.success(`${warmups.length} set pemanasan ditambahkan untuk ${exercise.name}.`);
+  };
+
+  const applyPreviousSetValues = (
+    exerciseId: string,
+    setId: number,
+    prevWeight: number,
+    prevReps: number
+  ) => {
+    setActiveSets((prev) => {
+      const current = prev[exerciseId] || [];
+      return {
+        ...prev,
+        [exerciseId]: current.map((s) =>
+          s.id === setId && !s.completed
+            ? { ...s, weight: prevWeight, reps: prevReps }
+            : s
+        ),
+      };
+    });
+  };
+
+  const handleToggleSuperset = (exIdx: number) => {
+    const cur = selectedWorkoutList[exIdx];
+    const next = selectedWorkoutList[exIdx + 1];
+    if (!cur || !next) return;
+
+    setSupersetGroups((prev) => {
+      const updated = { ...prev };
+      const existingCur = updated[cur.id];
+      const existingNext = updated[next.id];
+      if (existingCur && existingCur === existingNext) {
+        delete updated[cur.id];
+        delete updated[next.id];
+        toast.info(`Superset ${existingCur} dilepas.`);
+        return updated;
+      }
+
+      const used = new Set(Object.values(updated));
+      const letters = ["A", "B", "C", "D", "E", "F"];
+      const label = existingCur || letters.find((l) => !used.has(l)) || "A";
+      updated[cur.id] = label;
+      updated[next.id] = label;
+      toast.success(`Superset ${label} aktif: ${cur.name} + ${next.name}`);
+      return updated;
     });
   };
 
@@ -584,10 +838,13 @@ export default function HomePage() {
         totalRepsCount += Number(s.reps);
       });
       if (completedSets.length > 0) {
+        const trimmedNote = exerciseNotes[ex.id]?.trim();
         sessionExercises.push({
           id: ex.id,
           name: ex.name,
           sets: completedSets,
+          ...(trimmedNote ? { note: trimmedNote } : {}),
+          ...(supersetGroups[ex.id] ? { supersetGroup: supersetGroups[ex.id] } : {}),
           primaryMuscle: ex.primaryMuscle,
           secondaryMuscles: ex.secondaryMuscles,
         });
@@ -680,75 +937,72 @@ export default function HomePage() {
   };
 
   return (
-    <div className="flex-1 w-full max-w-4xl mx-auto px-3 sm:px-6 py-5 sm:py-8 space-y-6">
+    <div className="flex-1 w-full max-w-4xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5">
       {/* 1. TOP HEADER & SPORTY BRANDING */}
-      <header className="space-y-3 border-b border-[#222222] pb-5">
-        <div className="flex items-center justify-between gap-2">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#141414] hover:bg-[#1E1E1E] border border-[#262626] hover:border-lime-400/50 text-zinc-300 hover:text-lime-400 text-xs font-medium transition-colors"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Kembali ke Beranda</span>
-          </Link>
-        </div>
-
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      <header className="border-b border-white/[0.08] pb-4">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div
             onClick={() => {
               setCurrentStep(1);
               setActiveTab("builder");
             }}
             className="flex items-center gap-3 cursor-pointer group select-none"
-            title="Reset ke langkah 1 (Pilih Alat)"
+            title="Reset ke langkah 1"
           >
-            <div className="w-11 h-11 rounded-2xl bg-[#DFFF00] flex items-center justify-center text-black group-hover:scale-105 transition-transform">
-              <BrandLogo className="w-6 h-6 stroke-[2.8]" />
+            <div className="w-10 h-10 rounded-xl bg-[#DFFF00] flex items-center justify-center text-black group-hover:scale-105 transition-transform shrink-0">
+              <BrandLogo className="w-5 h-5 stroke-[2.8]" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="font-metric text-2xl sm:text-3xl font-extrabold uppercase tracking-tight text-white group-hover:text-[#DFFF00] transition-colors">
+                <h1 className="font-metric text-xl sm:text-2xl font-extrabold uppercase tracking-tight text-white group-hover:text-[#DFFF00] transition-colors leading-none">
                   LOCKIN
                 </h1>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setIsProModalOpen(true);
-                  }}
-                  className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-amber-400 hover:bg-amber-300 text-black font-metric flex items-center gap-1 transition-colors"
-                  title="Buka Pratinjau LOCKIN Pro Suite"
-                >
-                  <span>PRO SUITE</span>
-                  <Lock className="w-2.5 h-2.5 stroke-[3]" />
-                </button>
+                
               </div>
-              <p className="text-xs text-zinc-400 mt-0.5 font-sans">
+              <p className="text-[11px] text-zinc-400 mt-1 font-sans leading-none">
                 Pelacak beban, peta otot interaktif, dan progressive overload.
               </p>
             </div>
           </div>
 
           {/* Global Action Bar */}
-          <div className="flex flex-wrap items-center gap-2 self-stretch sm:self-auto justify-start sm:justify-end">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 w-full sm:w-auto sm:justify-end">
+            <Link
+              href="/"
+              className="flex items-center justify-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl bg-transparent hover:bg-[#18181B] border border-white/[0.08] hover:border-white/20 text-zinc-400 hover:text-white text-xs font-metric font-bold uppercase tracking-wide transition-colors"
+              title="Kembali ke Beranda"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>BERANDA</span>
+            </Link>
+
             <Link
               href={activePlan ? "/program" : "/program/new"}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#18181B] hover:bg-zinc-800 border border-white/10 hover:border-[#DFFF00]/40 text-zinc-100 text-xs font-metric font-bold uppercase tracking-wide transition-colors"
+              className="flex items-center justify-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl bg-[#141417] hover:bg-zinc-800 border border-white/10 hover:border-[#DFFF00]/40 text-zinc-100 text-xs font-metric font-bold uppercase tracking-wide transition-colors"
               title={activePlan ? "Lihat jadwal program aktif" : "Susun jadwal latihan 5 minggu"}
             >
               <Calendar className="w-3.5 h-3.5 text-[#DFFF00]" />
               <span>{activePlan ? "JADWAL" : "BUAT JADWAL"}</span>
             </Link>
 
+            <Link
+              href="/progress"
+              className="flex items-center justify-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl bg-[#141417] hover:bg-zinc-800 border border-white/10 hover:border-[#DFFF00]/40 text-zinc-100 text-xs font-metric font-bold uppercase tracking-wide transition-colors"
+              title="Lihat grafik progres, streak, laporan bulanan, dan ukuran tubuh"
+            >
+              <Activity className="w-3.5 h-3.5 text-[#DFFF00]" />
+              <span>PROGRES</span>
+            </Link>
+
             <button
               onClick={() => setActiveTab(activeTab === "builder" ? "tools" : "builder")}
-              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-metric font-bold uppercase tracking-wide transition-colors ${
+              className={`flex items-center justify-center gap-1.5 px-3 py-2 min-h-[40px] rounded-xl border text-xs font-metric font-bold uppercase tracking-wide transition-colors ${
                 activeTab === "tools"
-                  ? "bg-[#DFFF00] text-black border-[#DFFF00]"
-                  : "bg-[#18181B] hover:bg-zinc-800 border-white/10 hover:border-[#DFFF00]/40 text-zinc-100"
+                  ? "bg-[#DFFF00]/12 hover:bg-[#DFFF00]/20 text-[#DFFF00] border-[#DFFF00]/40"
+                  : "bg-[#141417] hover:bg-zinc-800 border-white/10 hover:border-[#DFFF00]/40 text-zinc-100"
               }`}
             >
-              <Utensils className={`w-3.5 h-3.5 ${activeTab === "tools" ? "text-black" : "text-[#DFFF00]"}`} />
+              <Utensils className="w-3.5 h-3.5 text-[#DFFF00]" />
               <span>{activeTab === "tools" ? "KEMBALI LATIHAN" : "ALAT & DATA"}</span>
             </button>
           </div>
@@ -797,12 +1051,13 @@ export default function HomePage() {
       {activeTab === "builder" && (
         <>
           {/* 2. FOUR-STEP WORKOUT PROGRESSION STEPPER */}
-          <div className="flex items-start max-w-2xl mx-auto px-2 sm:px-4 py-2">
+          {currentStep < 4 && (
+          <div
+            aria-label="Tahapan latihan"
+            className="flex items-start max-w-2xl mx-auto px-2 sm:px-4 py-2 select-none pointer-events-none"
+          >
             {/* Step 1: Equipment */}
-            <div
-              onClick={() => setCurrentStep(1)}
-              className="flex flex-col items-center cursor-pointer group shrink-0"
-            >
+            <div className="flex flex-col items-center shrink-0">
               <div
                 className={`w-9 h-9 rounded-full flex items-center justify-center font-metric font-bold text-xs transition-colors ${
                   currentStep > 1
@@ -814,8 +1069,14 @@ export default function HomePage() {
               >
                 {currentStep > 1 ? <Check className="w-4 h-4 stroke-[3.5]" /> : "1"}
               </div>
-              <span className="text-xs font-bold text-white mt-1.5 font-metric tracking-wide">ALAT</span>
-              <span className="text-[10px] text-zinc-400 hidden xs:inline">Pilih Alat</span>
+              <span
+                className={`text-xs font-bold mt-1.5 font-metric tracking-wide ${
+                  currentStep >= 1 ? "text-white" : "text-zinc-600"
+                }`}
+              >
+                ALAT
+              </span>
+              <span className="text-[10px] text-zinc-500 hidden xs:inline">Pilih Alat</span>
             </div>
 
             {/* Connecting Line 1 -> 2 */}
@@ -828,23 +1089,26 @@ export default function HomePage() {
             </div>
 
             {/* Step 2: Muscles */}
-            <div
-              onClick={() => setCurrentStep(2)}
-              className="flex flex-col items-center cursor-pointer group shrink-0"
-            >
+            <div className="flex flex-col items-center shrink-0">
               <div
                 className={`w-9 h-9 rounded-full flex items-center justify-center font-metric font-bold text-xs transition-colors ${
                   currentStep > 2
                     ? "bg-[#DFFF00] text-black"
                     : currentStep === 2
                     ? "bg-[#DFFF00] text-black ring-2 ring-white/25"
-                    : "bg-[#18181B] text-zinc-400 border border-white/10"
+                    : "bg-[#121215] text-zinc-600 border border-white/[0.06]"
                 }`}
               >
                 {currentStep > 2 ? <Check className="w-4 h-4 stroke-[3.5]" /> : "2"}
               </div>
-              <span className="text-xs font-bold text-white mt-1.5 font-metric tracking-wide">OTOT</span>
-              <span className="text-[10px] text-zinc-400 hidden xs:inline">Heatmap</span>
+              <span
+                className={`text-xs font-bold mt-1.5 font-metric tracking-wide ${
+                  currentStep >= 2 ? "text-white" : "text-zinc-600"
+                }`}
+              >
+                OTOT
+              </span>
+              <span className="text-[10px] text-zinc-500 hidden xs:inline">Heatmap</span>
             </div>
 
             {/* Connecting Line 2 -> 3 */}
@@ -857,23 +1121,26 @@ export default function HomePage() {
             </div>
 
             {/* Step 3: Exercises */}
-            <div
-              onClick={() => setCurrentStep(3)}
-              className="flex flex-col items-center cursor-pointer group shrink-0"
-            >
+            <div className="flex flex-col items-center shrink-0">
               <div
                 className={`w-9 h-9 rounded-full flex items-center justify-center font-metric font-bold text-xs transition-colors ${
                   currentStep > 3
                     ? "bg-[#DFFF00] text-black"
                     : currentStep === 3
                     ? "bg-[#DFFF00] text-black ring-2 ring-white/25"
-                    : "bg-[#18181B] text-zinc-400 border border-white/10"
+                    : "bg-[#121215] text-zinc-600 border border-white/[0.06]"
                 }`}
               >
                 {currentStep > 3 ? <Check className="w-4 h-4 stroke-[3.5]" /> : "3"}
               </div>
-              <span className="text-xs font-bold text-white mt-1.5 font-metric tracking-wide">GERAKAN</span>
-              <span className="text-[10px] text-zinc-400 hidden xs:inline">Rutinitas</span>
+              <span
+                className={`text-xs font-bold mt-1.5 font-metric tracking-wide ${
+                  currentStep >= 3 ? "text-white" : "text-zinc-600"
+                }`}
+              >
+                GERAKAN
+              </span>
+              <span className="text-[10px] text-zinc-500 hidden xs:inline">Rutinitas</span>
             </div>
 
             {/* Connecting Line 3 -> 4 */}
@@ -887,45 +1154,75 @@ export default function HomePage() {
 
             {/* Step 4: Live Gym Tracker */}
             <div
-              onClick={() => {
-                if (selectedWorkoutList.length > 0) {
-                  setCurrentStep(4);
-                }
-              }}
-              className={`flex flex-col items-center group shrink-0 ${
-                selectedWorkoutList.length > 0 ? "cursor-pointer" : "opacity-60 cursor-not-allowed"
+              className={`flex flex-col items-center shrink-0 ${
+                currentStep === 4 ? "opacity-100" : "opacity-60"
               }`}
             >
               <div
                 className={`w-9 h-9 rounded-full flex items-center justify-center font-metric font-bold text-xs transition-colors ${
                   currentStep === 4
                     ? "bg-[#DFFF00] text-black ring-2 ring-white/25"
-                    : "bg-[#18181B] text-zinc-400 border border-white/10"
+                    : "bg-[#121215] text-zinc-600 border border-white/[0.06]"
                 }`}
               >
                 <Activity className="w-4 h-4 fill-current" />
               </div>
-              <span className="text-xs font-bold text-white mt-1.5 font-metric tracking-wide">TRACKER</span>
-              <span className="text-[10px] text-zinc-400 hidden xs:inline">Live Sesi</span>
+              <span
+                className={`text-xs font-bold mt-1.5 font-metric tracking-wide ${
+                  currentStep === 4 ? "text-white" : "text-zinc-600"
+                }`}
+              >
+                TRACKER
+              </span>
+              <span className="text-[10px] text-zinc-500 hidden xs:inline">Live Sesi</span>
             </div>
           </div>
+          )}
 
-          {/* ================= STEP 1: PILIH ALAT (CUSTOM FLAT SVG ICONS) ================= */}
+          {/* ================= STEP 1: PILIH ALAT ================= */}
           {currentStep === 1 && (
-            <section className="space-y-6 animate-in fade-in duration-200">
-              <div className="text-center max-w-lg mx-auto">
-                <span className="text-[10px] font-black uppercase tracking-widest text-[#DFFF00] font-metric block mb-1">
-                  LANGKAH 01 / PERLENGKAPAN GYM
-                </span>
-                <h2 className="font-metric text-2xl sm:text-3xl font-extrabold uppercase text-white tracking-tight">
-                  PILIH PERALATAN LATIHAN
-                </h2>
-                <p className="text-xs text-gray-400 mt-1 font-sans">
-                  Pilih peralatan yang tersedia untuk menyaring katalog {EXERCISES_DATABASE.length} gerakan terkurasi:
-                </p>
+            <section className="space-y-4 animate-in fade-in duration-200">
+              {/* Compact Header + Quick Presets */}
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div>
+                  <span className="text-[10px] font-black uppercase tracking-widest text-[#DFFF00] font-metric block mb-0.5">
+                    LANGKAH 1 DARI 4
+                  </span>
+                  <h2 className="font-metric text-xl sm:text-2xl font-extrabold uppercase text-white tracking-tight">
+                    ALAT YANG TERSEDIA HARI INI
+                  </h2>
+                  <p className="text-xs text-zinc-400 mt-0.5 font-sans">
+                    Ketuk kartu di bawah untuk memilih atau menonaktifkan alat.
+                  </p>
+                </div>
+
+                {/* 1-Tap Equipment Presets */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] text-zinc-500 font-sans mr-0.5">
+                    Pilih cepat:
+                  </span>
+                  {equipmentPresets.map((preset) => {
+                    const active = isPresetActive(preset.ids);
+                    return (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => setSelectedEquipments(preset.ids)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors ${
+                          active
+                            ? "bg-zinc-800 border-white/25 text-white"
+                            : "bg-transparent border-white/[0.08] text-zinc-400 hover:text-white hover:border-white/20"
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              {/* Uniform 3x2 Equipment Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {availableEquipments.map((eq) => (
                   <EquipmentCard
                     key={eq.id}
@@ -933,21 +1230,37 @@ export default function HomePage() {
                     name={eq.name}
                     subtitle={eq.subtitle}
                     desc={eq.desc}
+                    countLabel={`${equipmentCounts[eq.id] ?? 0} gerakan`}
                     IconComponent={eq.IconComponent}
                     selected={selectedEquipments.includes(eq.id)}
                     onToggle={() => toggleEquipment(eq.id)}
-                    locked={eq.locked}
-                    onLockedClick={() => setIsProModalOpen(true)}
                   />
                 ))}
               </div>
 
-              <div className="flex justify-center pt-2">
+              {/* Above-the-Fold Summary & Action Bar */}
+              <div className="p-3.5 sm:px-5 rounded-2xl bg-[#111113] border border-white/[0.08] flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-xs font-mono text-zinc-400">
+                  <span className="inline-block w-2 h-2 rounded-full bg-[#DFFF00]" />
+                  <span>
+                    <strong className="text-white font-semibold">
+                      {selectedEquipments.length} alat
+                    </strong>{" "}
+                    dipilih ·{" "}
+                    <strong className="text-[#DFFF00] font-semibold">
+                      {matchingEquipmentExerciseCount} gerakan
+                    </strong>{" "}
+                    siap dipakai
+                  </span>
+                </div>
+
                 <button
                   onClick={() => setCurrentStep(2)}
-                  className="px-8 py-3.5 rounded-full bg-lime-400 hover:bg-lime-300 text-black font-metric font-bold text-sm uppercase tracking-wider flex items-center gap-2 transition-all active:scale-98"
+                  disabled={selectedEquipments.length === 0}
+                  className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#DFFF00] hover:bg-[#EAFF4D] disabled:opacity-40 disabled:cursor-not-allowed text-black font-metric font-extrabold text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-colors"
                 >
-                  LANJUT KE TARGET OTOT <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+                  <span>LANJUT PILIH OTOT</span>
+                  <ArrowRight className="w-4 h-4 stroke-[2.5]" />
                 </button>
               </div>
             </section>
@@ -955,18 +1268,21 @@ export default function HomePage() {
 
           {/* ================= STEP 2: PILIH TARGET OTOT (INTERACTIVE ANATOMY) ================= */}
           {currentStep === 2 && (
-            <section className="space-y-6 animate-in fade-in duration-200">
-              <div className="text-center max-w-md mx-auto">
-                <h2 className="text-lg sm:text-xl font-black text-white">
-                  Pilih Kelompok Otot Sasaran
+            <section className="space-y-4 animate-in fade-in duration-200">
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-widest text-[#DFFF00] font-metric block mb-0.5">
+                  LANGKAH 2 DARI 4
+                </span>
+                <h2 className="font-metric text-xl sm:text-2xl font-extrabold uppercase text-white tracking-tight">
+                  PILIH KELOMPOK OTOT SASARAN
                 </h2>
-                <p className="text-xs text-gray-400 mt-1">
-                  Klik bagian tubuh pada ilustrasi anatomi interaktif untuk memfokuskan latihan:
+                <p className="text-xs text-zinc-400 mt-0.5 font-sans">
+                  Ketuk bagian tubuh pada peta anatomi untuk memfokuskan latihan hari ini.
                 </p>
               </div>
 
               {/* Interactive 3D Anatomy Map */}
-              <div className="bg-[#0c0e14] border border-gray-800 rounded-3xl p-4 sm:p-6 shadow-xl">
+              <div className="bg-[#111113] border border-white/[0.08] rounded-2xl p-3.5 sm:p-6">
                 <BodyAnatomyMap
                   selectedMuscles={selectedMuscles}
                   onToggleMuscle={toggleMuscle}
@@ -975,18 +1291,19 @@ export default function HomePage() {
                 />
               </div>
 
-              <div className="flex items-center justify-between pt-2">
+              <div className="p-3.5 sm:px-5 rounded-2xl bg-[#111113] border border-white/[0.08] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
                 <button
                   onClick={() => setCurrentStep(1)}
-                  className="px-6 py-3 rounded-full bg-[#141414] hover:bg-[#1E1E1E] border border-[#282828] text-gray-300 font-metric font-bold text-xs uppercase tracking-wider transition-colors"
+                  className="px-5 py-2.5 min-h-[44px] sm:min-h-0 rounded-xl bg-[#18181B] hover:bg-zinc-800 border border-white/10 text-zinc-300 hover:text-white font-metric font-bold text-xs uppercase tracking-wider transition-colors text-center"
                 >
                   KEMBALI
                 </button>
                 <button
                   onClick={() => setCurrentStep(3)}
-                  className="px-8 py-3.5 rounded-full bg-lime-400 hover:bg-lime-300 text-black font-metric font-bold text-sm uppercase tracking-wider flex items-center gap-2 transition-all active:scale-98"
+                  disabled={selectedMuscles.length === 0 || filteredExercises.length === 0}
+                  className="px-6 py-2.5 min-h-[44px] sm:min-h-0 rounded-xl bg-[#DFFF00] hover:bg-[#EAFF4D] disabled:opacity-40 disabled:cursor-not-allowed text-black font-metric font-extrabold text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-colors"
                 >
-                  LIHAT GERAKAN ({filteredExercises.length}) <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+                  LIHAT {filteredExercises.length} GERAKAN <ArrowRight className="w-4 h-4 stroke-[2.5]" />
                 </button>
               </div>
             </section>
@@ -994,14 +1311,17 @@ export default function HomePage() {
 
           {/* ================= STEP 3: EXERCISES LIST & WORKOUT BUILDER ================= */}
           {currentStep === 3 && (
-            <section className="space-y-6 animate-in fade-in duration-200">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-gray-800">
+            <section className="space-y-4 animate-in fade-in duration-200">
+              <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-2 pb-3 border-b border-white/[0.08]">
                 <div>
-                  <h2 className="text-lg sm:text-xl font-black text-white">
-                    Susun Rutinitas Latihan ({filteredExercises.length} Pilihan Tersedia)
+                  <span className="text-[10px] font-black uppercase tracking-widest text-[#DFFF00] font-metric block mb-0.5">
+                    LANGKAH 3 DARI 4
+                  </span>
+                  <h2 className="font-metric text-xl sm:text-2xl font-extrabold uppercase text-white tracking-tight">
+                    SUSUN RUTINITAS · {filteredExercises.length} PILIHAN
                   </h2>
-                  <p className="text-xs text-gray-400">
-                    Klik thumbnail untuk tutorial form, atau tukar gerakan sejenis. Filter aktif:{" "}
+                  <p className="text-xs text-zinc-400 mt-0.5 font-sans">
+                    Ketuk pratinjau untuk video teknik, atau tukar gerakan sejenis. Alat aktif:{" "}
                     <span className="text-[#DFFF00] font-semibold">
                       {selectedEquipments.join(", ").toUpperCase()}
                     </span>
@@ -1010,18 +1330,18 @@ export default function HomePage() {
               </div>
 
               {/* Exercise Rows */}
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {selectedWorkoutList.map((exercise, idx) => (
                   <div
                     key={exercise.id}
-                    className="flex items-center gap-3 p-3.5 bg-[#0E0E0E] hover:bg-[#141414] border border-[#222222] hover:border-[#DFFF00]/50 rounded-2xl shadow-lg transition-all group"
+                    className="flex items-center gap-3 p-3 sm:p-3.5 bg-[#111113] hover:bg-[#161619] border border-white/[0.08] hover:border-[#DFFF00]/40 rounded-2xl transition-colors group"
                   >
-                    <GripVertical className="w-5 h-5 text-gray-600 group-hover:text-gray-400 shrink-0 cursor-grab" />
+                    <GripVertical className="w-4 h-4 text-zinc-600 group-hover:text-zinc-400 shrink-0 hidden sm:block" />
 
                     {/* Thumbnail video demo */}
                     <div
                       onClick={() => setTutorialExercise(exercise)}
-                      className="relative w-14 h-14 rounded-xl overflow-hidden shrink-0 bg-black border border-[#262626] cursor-pointer group/thumb"
+                      className="relative w-14 h-14 rounded-xl overflow-hidden shrink-0 bg-black border border-white/10 cursor-pointer group/thumb"
                     >
                       {exercise.fullVideoImageUrl ? (
                         <>
@@ -1054,8 +1374,8 @@ export default function HomePage() {
                           {exercise.primaryMuscleName.split("(")[0].trim()}
                         </span>
                       </div>
-                      <div className="flex items-center gap-1.5 sm:gap-2 mt-1 text-[11px] text-gray-400 font-sans min-w-0">
-                        <span className="text-[#DFFF00] font-bold font-metric tracking-wide shrink-0">{exercise.equipmentLabel}</span>
+                      <div className="flex items-center gap-1.5 sm:gap-2 mt-1 text-[11px] text-zinc-400 font-sans min-w-0">
+                        <span className="text-zinc-200 font-bold font-metric tracking-wide shrink-0">{exercise.equipmentLabel}</span>
                         <span className="shrink-0">•</span>
                         <span className="truncate">{exercise.primaryMuscleName}</span>
                       </div>
@@ -1065,14 +1385,14 @@ export default function HomePage() {
                     <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
                       <button
                         onClick={() => handleSwapExercise(idx)}
-                        className="p-2 rounded-xl text-gray-400 hover:text-[#DFFF00] hover:bg-[#DFFF00]/10 border border-transparent hover:border-[#DFFF00]/20 transition-all"
-                        title="Ganti dengan latihan sejenis (Same Muscle Group)"
+                        className="p-2 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-[#18181B] text-zinc-400 hover:text-[#DFFF00] border border-white/[0.08] hover:border-[#DFFF00]/35 transition-colors"
+                        title="Ganti dengan latihan sejenis"
                       >
                         <Shuffle className="w-4 h-4" />
                       </button>
                       <button
                         onClick={() => handleDeleteExercise(exercise.id)}
-                        className="p-2 rounded-xl text-gray-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                        className="p-2 min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-[#18181B] text-zinc-400 hover:text-rose-400 border border-white/[0.08] hover:border-rose-500/35 transition-colors"
                         title="Hapus dari jadwal"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -1082,16 +1402,17 @@ export default function HomePage() {
                 ))}
               </div>
 
-              <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-4 border-t border-[#222222]">
+              <div className="p-3.5 sm:px-5 rounded-2xl bg-[#111113] border border-white/[0.08] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
                 <button
                   onClick={() => setCurrentStep(2)}
-                  className="px-6 py-3 rounded-full bg-[#141414] hover:bg-[#1E1E1E] border border-[#282828] text-gray-300 font-metric font-bold text-xs uppercase tracking-wider transition-colors text-center"
+                  className="px-5 py-2.5 min-h-[44px] sm:min-h-0 rounded-xl bg-[#18181B] hover:bg-zinc-800 border border-white/10 text-zinc-300 hover:text-white font-metric font-bold text-xs uppercase tracking-wider transition-colors text-center"
                 >
                   KEMBALI
                 </button>
                 <button
                   onClick={startWorkoutSession}
-                  className="px-6 sm:px-8 py-3.5 rounded-full bg-lime-400 hover:bg-lime-300 text-black font-metric font-bold text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all active:scale-98"
+                  disabled={selectedWorkoutList.length === 0}
+                  className="px-6 py-2.5 min-h-[44px] sm:min-h-0 rounded-xl bg-[#DFFF00] hover:bg-[#EAFF4D] disabled:opacity-40 disabled:cursor-not-allowed text-black font-metric font-extrabold text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-colors"
                 >
                   MULAI LATIHAN SEKARANG <ArrowRight className="w-4 h-4 stroke-[2.5]" />
                 </button>
@@ -1301,7 +1622,7 @@ export default function HomePage() {
                                   }}
                                   className="text-[11px] text-lime-400 hover:underline flex items-center gap-1 font-bold font-metric tracking-wide"
                                 >
-                                  <Video className="w-3 h-3" /> FORM 3D
+                                  <Video className="w-3 h-3" /> TUTORIAL
                                 </button>
                                 {exercise.formCoach && (
                                   <>
@@ -1323,197 +1644,366 @@ export default function HomePage() {
                                   className="text-[11px] text-zinc-400 hover:text-white flex items-center gap-1 font-sans"
                                   title="Ganti dengan latihan sejenis"
                                 >
-                                  <Shuffle className="w-3 h-3" /> Swap
+                                  <Shuffle className="w-3 h-3" /> Ganti
                                 </button>
                               </div>
                             </div>
                           </div>
 
-                          {/* Mode Switcher (Reps vs Durasi Detik) + Bodyweight Extra Weight Toggle */}
-                          {isActive && (
-                            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-800/80">
-                              <div className="inline-flex items-center p-0.5 rounded-xl bg-[#0A0B0D] border border-zinc-800">
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    toggleExerciseMode(exercise, "reps");
-                                  }}
-                                  className={`px-2.5 py-1 rounded-lg text-[10px] font-metric font-bold uppercase tracking-wider transition-colors ${
-                                    getExerciseMode(exercise) === "reps"
-                                      ? "bg-[#DFFF00] text-black"
-                                      : "text-zinc-400 hover:text-white"
-                                  }`}
-                                >
-                                  Hitung Reps
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    toggleExerciseMode(exercise, "time");
-                                  }}
-                                  className={`px-2.5 py-1 rounded-lg text-[10px] font-metric font-bold uppercase tracking-wider transition-colors ${
-                                    getExerciseMode(exercise) === "time"
-                                      ? "bg-[#DFFF00] text-black"
-                                      : "text-zinc-400 hover:text-white"
-                                  }`}
-                                >
-                                  Hitung Detik
-                                </button>
-                              </div>
+                          {/* Toolbar Fase 1: Mode Switcher, Pemanasan, Piringan, Superset, Beban Tambahan */}
+                          {isActive && (() => {
+                            const isBodyweightEx = exercise.equipment === "bodyweight";
+                            const hasNextEx = exIdx < selectedWorkoutList.length - 1;
+                            const nextEx = hasNextEx ? selectedWorkoutList[exIdx + 1] : null;
+                            const currentSuperset = supersetGroups[exercise.id];
+                            const linkedWithNext = Boolean(
+                              currentSuperset && nextEx && supersetGroups[nextEx.id] === currentSuperset
+                            );
+                            const prevLog = getPreviousExerciseLog(exercise.id, offlineSessions);
+                            const activeWeightForCalc =
+                              sets.find((st) => !st.completed && (st.setType ?? "working") === "working")
+                                ?.weight ??
+                              sets[0]?.weight ??
+                              40;
+                            const activeSetIdForCalc =
+                              sets.find((st) => !st.completed && (st.setType ?? "working") === "working")?.id ??
+                              sets.find((st) => !st.completed)?.id ??
+                              sets[0]?.id ??
+                              1;
+                            const hasActiveWarmup = sets.some((st) => (st.setType ?? "working") === "warmup" && !st.completed);
+                            const isNoteVisible = Boolean(showNoteInput[exercise.id] || (exerciseNotes[exercise.id] ?? "").trim().length > 0);
 
-                              {exercise.equipment === "bodyweight" && (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setShowExtraWeightForBw((prev) => ({
-                                      ...prev,
-                                      [exercise.id]: !prev[exercise.id],
-                                    }));
-                                  }}
-                                  className="text-[10px] font-mono text-zinc-400 hover:text-[#DFFF00] transition-colors"
-                                >
-                                  {showExtraWeightForBw[exercise.id]
-                                    ? "Sembunyikan Beban Tambahan"
-                                    : "+ Pakai Beban Tambahan"}
-                                </button>
-                              )}
-                            </div>
-                          )}
-
-                          {/* Sets - Clear 2-Stage Flow (Mulai Set + Live Timer -> Selesaikan Set) */}
-                          <div className="space-y-3 pt-1">
-                            {sets.map((s) => {
-                              const mode = getExerciseMode(exercise);
-                              const isBodyweight = exercise.equipment === "bodyweight";
-                              const showWeightStepper = !isBodyweight || Boolean(showExtraWeightForBw[exercise.id]);
-                              const isRunning =
-                                runningSet !== null &&
-                                runningSet.exerciseId === exercise.id &&
-                                runningSet.setId === s.id;
-
-                              return (
-                                <div
-                                  key={s.id}
-                                  className={`p-3.5 rounded-2xl border transition-all space-y-3 ${
-                                    isRunning
-                                      ? "bg-[#121712] border-[#DFFF00]/70"
-                                      : s.completed
-                                      ? "bg-[#12141A] border-zinc-800"
-                                      : "bg-[#0F1015] border-zinc-800/60"
-                                  }`}
-                                >
-                                  <div className="flex items-center justify-between gap-2">
-                                    <div className="flex items-center gap-2">
-                                      <span className="font-metric text-base font-black tracking-wide text-white">
-                                        SET #{s.setNumber}
-                                      </span>
-                                      {s.isProgressive && !isBodyweight && (
-                                        <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-lime-400/15 text-lime-400 border border-lime-400/30 font-metric tracking-wider">
-                                          +2.5KG PROGRESSION
-                                        </span>
-                                      )}
-                                      {isRunning && (
-                                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#DFFF00]/15 border border-[#DFFF00]/40 text-[10px] font-mono font-bold text-[#DFFF00]">
-                                          <Clock className="w-3 h-3 animate-pulse" />
-                                          <span>{formatStopwatch(runningSet.elapsedSeconds)}</span>
-                                        </span>
-                                      )}
-                                    </div>
-                                    {s.completed && (
-                                      <span className="text-[10px] font-black uppercase text-lime-400 font-metric flex items-center gap-1 font-bold">
-                                        <Check className="w-3.5 h-3.5 stroke-[3.5]" />
-                                        <span>
-                                          SELESAI{s.elapsedSeconds > 0 ? ` · ${formatStopwatch(s.elapsedSeconds)}` : ""}
-                                        </span>
-                                      </span>
-                                    )}
-                                  </div>
-
-                                  {/* Steppers: Bodyweight BW Badge OR Weight Stepper + Reps/Detik Stepper */}
-                                  <div className="grid grid-cols-2 gap-2.5">
-                                    {showWeightStepper ? (
-                                      <ChunkyStepper
-                                        label={isBodyweight ? "Beban Tambahan" : "Beban"}
-                                        unit="KG"
-                                        value={s.weight}
-                                        step={2.5}
-                                        min={0}
-                                        quickAddOptions={[2.5, 5]}
-                                        onChange={(val) => setSetMetricDirect(exercise.id, s.id, "weight", val)}
-                                        disabled={s.completed || !isActive}
-                                      />
-                                    ) : (
-                                      <div className="rounded-2xl bg-[#0A0B0E] border border-zinc-800/80 p-3 flex flex-col items-center justify-center text-center gap-1">
-                                        <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">
-                                          RESISTENSI
-                                        </span>
-                                        <span className="font-metric text-xl font-black uppercase text-[#DFFF00]">
-                                          BERAT TUBUH
-                                        </span>
-                                        <span className="text-[10px] text-zinc-400">
-                                          Tanpa beban luar (BW)
-                                        </span>
-                                      </div>
-                                    )}
-
-                                    <ChunkyStepper
-                                      label={mode === "time" ? "Durasi" : "Target Reps"}
-                                      unit={mode === "time" ? "DETIK" : "REPS"}
-                                      value={s.reps}
-                                      step={mode === "time" ? 5 : 1}
-                                      min={mode === "time" ? 5 : 1}
-                                      quickAddOptions={mode === "time" ? [10, 15] : [1, 2]}
-                                      onChange={(val) => setSetMetricDirect(exercise.id, s.id, "reps", val)}
-                                      disabled={s.completed || !isActive}
-                                    />
-                                  </div>
-
-                                  {/* Clear 2-Stage Action Row: Mulai Set (with live timer) -> Selesaikan Set */}
-                                  {s.completed ? (
+                            return (
+                              <div className="space-y-2.5 pt-2 border-t border-zinc-800/80">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="inline-flex items-center p-0.5 rounded-xl bg-[#0A0B0D] border border-zinc-800">
                                     <button
                                       type="button"
-                                      disabled={!isActive}
                                       onClick={(e) => {
                                         e.stopPropagation();
-                                        toggleSetComplete(exercise.id, s.id);
+                                        toggleExerciseMode(exercise, "reps");
                                       }}
-                                      className="w-full py-3 px-4 rounded-xl font-metric font-extrabold text-sm uppercase tracking-wider flex items-center justify-center gap-2 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 transition-colors"
+                                      className={`px-2.5 py-1 rounded-lg text-[10px] font-metric font-bold uppercase tracking-wider transition-colors ${
+                                        getExerciseMode(exercise) === "reps"
+                                          ? "bg-[#DFFF00] text-black"
+                                          : "text-zinc-400 hover:text-white"
+                                      }`}
                                     >
-                                      <Check className="w-4 h-4 stroke-[3] text-emerald-400" />
-                                      <span>SET #{s.setNumber} SELESAI</span>
+                                      Hitung Reps
                                     </button>
-                                  ) : isRunning ? (
                                     <button
                                       type="button"
-                                      disabled={!isActive}
                                       onClick={(e) => {
                                         e.stopPropagation();
-                                        finishRunningSet(exercise, s.id);
+                                        toggleExerciseMode(exercise, "time");
                                       }}
-                                      className="w-full py-3.5 px-4 rounded-xl font-metric font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 bg-[#DFFF00] hover:bg-[#e8ff4d] text-black transition-all active:scale-98"
+                                      className={`px-2.5 py-1 rounded-lg text-[10px] font-metric font-bold uppercase tracking-wider transition-colors ${
+                                        getExerciseMode(exercise) === "time"
+                                          ? "bg-[#DFFF00] text-black"
+                                          : "text-zinc-400 hover:text-white"
+                                      }`}
                                     >
-                                      <Square className="w-4 h-4 fill-current" />
-                                      <span>
-                                        SELESAIKAN SET #{s.setNumber} ({formatStopwatch(runningSet.elapsedSeconds)})
-                                      </span>
+                                      Hitung Detik
                                     </button>
-                                  ) : (
-                                    <div className="grid grid-cols-12 gap-2">
+                                  </div>
+
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    {!isBodyweightEx && (
+                                      <>
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleInsertWarmupSets(exercise);
+                                          }}
+                                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[10px] font-semibold transition-colors ${
+                                            hasActiveWarmup
+                                              ? "bg-amber-500/15 border-amber-400/60 text-amber-300"
+                                              : "bg-zinc-900 hover:bg-zinc-800 border-zinc-800 text-amber-300"
+                                          }`}
+                                          title={hasActiveWarmup ? "Hapus set pemanasan yang belum selesai" : "Tambah set pemanasan otomatis dari beban kerja"}
+                                        >
+                                          <Flame className="w-3 h-3" />
+                                          <span>Pemanasan</span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            setPlateCalcTarget({
+                                              exerciseId: exercise.id,
+                                              exerciseName: exercise.name,
+                                              setId: activeSetIdForCalc,
+                                              initialWeightKg: Number(activeWeightForCalc) || 40,
+                                            });
+                                          }}
+                                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-semibold text-zinc-200 hover:text-[#DFFF00] transition-colors"
+                                          title="Hitung kombinasi piringan barbel per sisi"
+                                        >
+                                          <Calculator className="w-3 h-3 text-[#DFFF00]" />
+                                          <span>Piringan</span>
+                                        </button>
+                                      </>
+                                    )}
+
+                                    {hasNextEx && (
                                       <button
                                         type="button"
-                                        disabled={!isActive}
                                         onClick={(e) => {
                                           e.stopPropagation();
-                                          startSetTimer(exercise.id, s.id);
+                                          handleToggleSuperset(exIdx);
                                         }}
-                                        className="col-span-8 py-3 px-3 rounded-xl font-metric font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 bg-[#DFFF00] hover:bg-[#e8ff4d] text-black transition-all active:scale-98"
+                                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[10px] font-semibold transition-colors ${
+                                          linkedWithNext
+                                            ? "bg-[#DFFF00]/15 border-[#DFFF00]/60 text-[#DFFF00]"
+                                            : "bg-zinc-900 hover:bg-zinc-800 border-zinc-800 text-zinc-300"
+                                        }`}
+                                        title="Gabungkan dengan gerakan berikutnya sebagai Superset"
                                       >
-                                        <Play className="w-4 h-4 fill-current" />
-                                        <span>MULAI SET #{s.setNumber}</span>
+                                        <Link2 className="w-3 h-3" />
+                                        <span>
+                                          {linkedWithNext
+                                            ? `Superset ${currentSuperset}`
+                                            : "Superset"}
+                                        </span>
                                       </button>
+                                    )}
+
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setShowNoteInput((prev) => ({
+                                          ...prev,
+                                          [exercise.id]: !prev[exercise.id],
+                                        }));
+                                      }}
+                                      className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-[10px] font-semibold transition-colors ${
+                                        isNoteVisible
+                                          ? "bg-zinc-800 border-zinc-600 text-white"
+                                          : "bg-zinc-900 hover:bg-zinc-800 border-zinc-800 text-zinc-400 hover:text-zinc-200"
+                                      }`}
+                                      title="Tambah catatan gerakan"
+                                    >
+                                      <StickyNote className="w-3 h-3" />
+                                      <span>Catatan</span>
+                                    </button>
+
+                                    {isBodyweightEx && (
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          setShowExtraWeightForBw((prev) => ({
+                                            ...prev,
+                                            [exercise.id]: !prev[exercise.id],
+                                          }));
+                                        }}
+                                        className="text-[10px] font-mono text-zinc-400 hover:text-[#DFFF00] transition-colors px-2 py-1"
+                                      >
+                                        {showExtraWeightForBw[exercise.id]
+                                          ? "Sembunyikan Beban"
+                                          : "+ Beban Tambahan"}
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {/* Catatan Kustom per Gerakan */}
+                                {isNoteVisible && (
+                                <div className="flex items-center gap-2 rounded-xl bg-[#0A0B0D] border border-zinc-800/90 px-3 py-2">
+                                  <StickyNote className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                                  <input
+                                    type="text"
+                                    value={exerciseNotes[exercise.id] ?? ""}
+                                    onClick={(e) => e.stopPropagation()}
+                                    onChange={(e) =>
+                                      setExerciseNotes((prev) => ({
+                                        ...prev,
+                                        [exercise.id]: e.target.value,
+                                      }))
+                                    }
+                                    placeholder={
+                                      prevLog?.note
+                                        ? `Catatan sebelumnya: ${prevLog.note}`
+                                        : "Tambah catatan gerakan, misalnya tinggi bangku atau grip..."
+                                    }
+                                    className="w-full bg-transparent text-xs text-zinc-200 placeholder:text-zinc-500 focus:outline-none"
+                                  />
+                                </div>
+                                )}
+                              </div>
+                            );
+                          })()}
+
+                          {/* Sets - Clear 2-Stage Flow + Set Types + Previous Values + Live PR */}
+                          <div className="space-y-3 pt-1">
+                            {(() => {
+                              const prevExerciseLog = getPreviousExerciseLog(
+                                exercise.id,
+                                offlineSessions
+                              );
+                              return sets.map((s, setIdx) => {
+                                const mode = getExerciseMode(exercise);
+                                const isBodyweight = exercise.equipment === "bodyweight";
+                                const showWeightStepper = !isBodyweight || Boolean(showExtraWeightForBw[exercise.id]);
+                                const isRunning =
+                                  runningSet !== null &&
+                                  runningSet.exerciseId === exercise.id &&
+                                  runningSet.setId === s.id;
+                                const setType: WorkoutSetType = s.setType ?? "working";
+                                const prevSnap = prevExerciseLog?.sets[setIdx];
+
+                                const setTypeBadgeClass =
+                                  setType === "warmup"
+                                    ? "bg-amber-400/15 border-amber-400/50 text-amber-300"
+                                    : setType === "drop"
+                                    ? "bg-sky-400/15 border-sky-400/50 text-sky-300"
+                                    : setType === "failure"
+                                    ? "bg-rose-500/15 border-rose-500/50 text-rose-300"
+                                    : "bg-zinc-900 border-zinc-700 text-white";
+
+                                return (
+                                  <div
+                                    key={s.id}
+                                    className={`p-3.5 rounded-2xl border transition-all space-y-3 ${
+                                      isRunning
+                                        ? "bg-[#121712] border-[#DFFF00]/70"
+                                        : s.completed
+                                        ? "bg-[#12141A] border-zinc-800"
+                                        : "bg-[#0F1015] border-zinc-800/60"
+                                    }`}
+                                  >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <button
+                                          type="button"
+                                          disabled={!isActive || s.completed}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleCycleSetType(exercise.id, s.id);
+                                          }}
+                                          title={`Ketuk untuk ubah jenis set · saat ini ${SET_TYPE_META[setType].label}`}
+                                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-metric text-xs font-black tracking-wide transition-colors disabled:opacity-80 ${setTypeBadgeClass}`}
+                                        >
+                                          <span>
+                                            {setType === "working"
+                                              ? `SET #${s.setNumber}`
+                                              : `${SET_TYPE_META[setType].short} · ${SET_TYPE_META[setType].label}`}
+                                          </span>
+                                        </button>
+
+                                        {prevSnap && (
+                                          <button
+                                            type="button"
+                                            disabled={!isActive || s.completed}
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              applyPreviousSetValues(
+                                                exercise.id,
+                                                s.id,
+                                                prevSnap.weight,
+                                                prevSnap.reps
+                                              );
+                                            }}
+                                            title="Ketuk untuk isi otomatis dari sesi sebelumnya"
+                                            className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-white transition-colors"
+                                          >
+                                            Sebelumnya:{" "}
+                                            {prevSnap.weight > 0
+                                              ? `${prevSnap.weight} kg × ${prevSnap.reps}`
+                                              : `${prevSnap.reps} ${mode === "time" ? "dtk" : "rep"}`}
+                                          </button>
+                                        )}
+
+                                        {s.isPR && (
+                                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#DFFF00]/20 border border-[#DFFF00]/60 text-[10px] font-metric font-black uppercase tracking-wider text-[#DFFF00]">
+                                            <Trophy className="w-3 h-3" />
+                                            <span>PR Baru</span>
+                                          </span>
+                                        )}
+
+                                        {s.isProgressive && !isBodyweight && setType === "working" && (
+                                          <span className="text-[9px] font-black uppercase px-2 py-0.5 rounded bg-lime-400/15 text-lime-400 border border-lime-400/30 font-metric tracking-wider">
+                                            +2.5KG PROGRESSION
+                                          </span>
+                                        )}
+
+                                        {isRunning && (
+                                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#DFFF00]/15 border border-[#DFFF00]/40 text-[10px] font-mono font-bold text-[#DFFF00]">
+                                            <Clock className="w-3 h-3 animate-pulse" />
+                                            <span>{formatStopwatch(runningSet.elapsedSeconds)}</span>
+                                          </span>
+                                        )}
+                                      </div>
+
+                                      <div className="flex items-center gap-2">
+                                        {s.completed && (
+                                          <span className="text-[10px] font-black uppercase text-lime-400 font-metric flex items-center gap-1 font-bold">
+                                            <Check className="w-3.5 h-3.5 stroke-[3.5]" />
+                                            <span>
+                                              SELESAI{s.elapsedSeconds > 0 ? ` · ${formatStopwatch(s.elapsedSeconds)}` : ""}
+                                            </span>
+                                          </span>
+                                        )}
+                                        {isActive && sets.length > 1 && (
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              handleRemoveSet(exercise.id, s.id);
+                                            }}
+                                            aria-label={`Hapus set ${s.setNumber}`}
+                                            title="Hapus set ini"
+                                            className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                                          >
+                                            <Trash2 className="w-3.5 h-3.5" />
+                                          </button>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    {/* Steppers: Bodyweight BW Badge OR Weight Stepper + Reps/Detik Stepper */}
+                                    <div className="grid grid-cols-2 gap-2.5">
+                                      {showWeightStepper ? (
+                                        <ChunkyStepper
+                                          label={isBodyweight ? "Beban Tambahan" : "Beban"}
+                                          unit="KG"
+                                          value={s.weight}
+                                          step={2.5}
+                                          min={0}
+                                          quickAddOptions={[2.5, 5]}
+                                          onChange={(val) => setSetMetricDirect(exercise.id, s.id, "weight", val)}
+                                          disabled={s.completed || !isActive}
+                                        />
+                                      ) : (
+                                        <div className="rounded-2xl bg-[#0A0B0E] border border-zinc-800/80 p-3 flex flex-col items-center justify-center text-center gap-1">
+                                          <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                                            RESISTENSI
+                                          </span>
+                                          <span className="font-metric text-xl font-black uppercase text-[#DFFF00]">
+                                            BERAT TUBUH
+                                          </span>
+                                          <span className="text-[10px] text-zinc-400">
+                                            Tanpa beban luar
+                                          </span>
+                                        </div>
+                                      )}
+
+                                      <ChunkyStepper
+                                        label={mode === "time" ? "Durasi" : "Target Reps"}
+                                        unit={mode === "time" ? "DETIK" : "REPS"}
+                                        value={s.reps}
+                                        step={mode === "time" ? 5 : 1}
+                                        min={mode === "time" ? 5 : 1}
+                                        quickAddOptions={mode === "time" ? [10, 15] : [1, 2]}
+                                        onChange={(val) => setSetMetricDirect(exercise.id, s.id, "reps", val)}
+                                        disabled={s.completed || !isActive}
+                                      />
+                                    </div>
+
+                                    {/* Clear 2-Stage Action Row: Mulai Set -> Selesaikan Set */}
+                                    {s.completed ? (
                                       <button
                                         type="button"
                                         disabled={!isActive}
@@ -1521,17 +2011,73 @@ export default function HomePage() {
                                           e.stopPropagation();
                                           toggleSetComplete(exercise.id, s.id);
                                         }}
-                                        title="Langsung tandai selesai tanpa timer"
-                                        className="col-span-4 py-3 px-2 rounded-xl font-metric font-bold text-xs uppercase tracking-wide flex items-center justify-center gap-1 bg-zinc-800/90 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition-colors"
+                                        className="w-full py-3 px-4 rounded-xl font-metric font-extrabold text-sm uppercase tracking-wider flex items-center justify-center gap-2 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 transition-colors"
                                       >
-                                        <Check className="w-3.5 h-3.5 stroke-[3]" />
-                                        <span>Selesai</span>
+                                        <Check className="w-4 h-4 stroke-[3] text-emerald-400" />
+                                        <span>SET #{s.setNumber} SELESAI</span>
                                       </button>
-                                    </div>
-                                  )}
-                                </div>
-                              );
-                            })}
+                                    ) : isRunning ? (
+                                      <button
+                                        type="button"
+                                        disabled={!isActive}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          finishRunningSet(exercise, s.id);
+                                        }}
+                                        className="w-full py-3.5 px-4 rounded-xl font-metric font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 bg-[#DFFF00] hover:bg-[#e8ff4d] text-black transition-all active:scale-98"
+                                      >
+                                        <Square className="w-4 h-4 fill-current" />
+                                        <span>
+                                          SELESAIKAN SET #{s.setNumber} · {formatStopwatch(runningSet.elapsedSeconds)}
+                                        </span>
+                                      </button>
+                                    ) : (
+                                      <div className="grid grid-cols-12 gap-2">
+                                        <button
+                                          type="button"
+                                          disabled={!isActive}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            startSetTimer(exercise.id, s.id);
+                                          }}
+                                          className="col-span-8 py-3 px-3 rounded-xl font-metric font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 bg-[#DFFF00] hover:bg-[#e8ff4d] text-black transition-all active:scale-98"
+                                        >
+                                          <Play className="w-4 h-4 fill-current" />
+                                          <span>MULAI SET #{s.setNumber}</span>
+                                        </button>
+                                        <button
+                                          type="button"
+                                          disabled={!isActive}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            toggleSetComplete(exercise.id, s.id);
+                                          }}
+                                          title="Langsung tandai selesai tanpa timer"
+                                          className="col-span-4 py-3 px-2 rounded-xl font-metric font-bold text-xs uppercase tracking-wide flex items-center justify-center gap-1 bg-zinc-800/90 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition-colors"
+                                        >
+                                          <Check className="w-3.5 h-3.5 stroke-[3]" />
+                                          <span>Selesai</span>
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              });
+                            })()}
+
+                            {isActive && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleAddSet(exercise);
+                                }}
+                                className="w-full py-2.5 px-4 rounded-xl bg-zinc-900/80 hover:bg-zinc-800 border border-dashed border-zinc-700 hover:border-[#DFFF00]/50 text-xs font-metric font-bold uppercase tracking-wider text-zinc-300 hover:text-[#DFFF00] inline-flex items-center justify-center gap-1.5 transition-colors"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>Tambah Set</span>
+                              </button>
+                            )}
                           </div>
 
                           {/* Action inside card */}
@@ -1650,6 +2196,31 @@ export default function HomePage() {
       <ProFeatureModal
         isOpen={isProModalOpen}
         onClose={() => setIsProModalOpen(false)}
+      />
+
+      {/* Weight Plate Calculator Modal */}
+      <PlateCalculatorModal
+        open={Boolean(plateCalcTarget)}
+        initialWeightKg={plateCalcTarget?.initialWeightKg ?? 40}
+        exerciseName={plateCalcTarget?.exerciseName ?? ""}
+        onClose={() => setPlateCalcTarget(null)}
+        onApplyWeight={(weightKg) => {
+          if (!plateCalcTarget) return;
+          setActiveSets((prev) => {
+            const list = prev[plateCalcTarget.exerciseId] || [];
+            const hasWorking = list.some((st) => !st.completed && (st.setType ?? "working") === "working");
+            return {
+              ...prev,
+              [plateCalcTarget.exerciseId]: list.map((st) => {
+                if (hasWorking) {
+                  return !st.completed && (st.setType ?? "working") === "working" ? { ...st, weight: weightKg } : st;
+                }
+                return st.id === plateCalcTarget.setId ? { ...st, weight: weightKg } : st;
+              }),
+            };
+          });
+          toast.success(`${weightKg} kg diterapkan ke set kerja.`);
+        }}
       />
     </div>
   );

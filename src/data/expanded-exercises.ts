@@ -2,6 +2,7 @@ import { ExerciseAttributeValueEnum } from "@/components/muscles/types";
 import type { ExerciseDetail } from "./exercises";
 import { MORE_EXERCISES } from "./more-exercises";
 import { EXTRA_EXERCISES_205 } from "./extra-exercises-205";
+import { EXTRA_EXERCISES_324 } from "./extra-exercises-324";
 
 type EquipmentType = ExerciseDetail["equipment"];
 
@@ -11,6 +12,7 @@ const EQUIPMENT_LABELS: Record<EquipmentType, string> = {
   bodyweight: "Bodyweight",
   kettlebell: "Kettlebell",
   plate: "Weight Plate",
+  cable_machine: "Cable & Machine",
 };
 
 interface CompactExerciseInput {
@@ -1415,4 +1417,5 @@ export const EXPANDED_EXERCISES: ExerciseDetail[] = [
   }),
   ...MORE_EXERCISES,
   ...EXTRA_EXERCISES_205,
+  ...EXTRA_EXERCISES_324,
 ];

@@ -44,29 +44,29 @@ export const ProFeatureModal: React.FC<ProFeatureModalProps> = ({
         </button>
 
         {/* Modal Header */}
-        <div className="shrink-0 pt-7 pb-6 px-5 sm:px-6 bg-[#111113] border-b border-white/[0.08] text-center relative overflow-hidden">
+        <div className="shrink-0 pt-6 pb-5 px-5 sm:px-6 bg-[#111113] border-b border-white/[0.08] text-center relative">
           {/* Pro ShieldCheck Badge */}
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/35 text-amber-400 text-[11px] font-metric font-extrabold uppercase tracking-wider mb-3">
             <ShieldCheck className="w-3.5 h-3.5 fill-current" />
             <span>LOCKIN PRO SUITE</span>
           </div>
 
-          <div className="w-14 h-14 rounded-2xl bg-amber-400 text-black flex items-center justify-center mx-auto mb-3">
-            <CableMachineIcon className="w-8 h-8 stroke-[2.2]" />
+          <div className="w-12 h-12 rounded-2xl bg-amber-400 text-black flex items-center justify-center mx-auto mb-3">
+            <CableMachineIcon className="w-7 h-7 stroke-[2.2]" />
           </div>
 
           <h2 className="font-metric text-2xl sm:text-3xl font-black uppercase text-white tracking-tight leading-tight">
-            CABLE & GYM MACHINES
+            UPGRADE PRO SEGERA HADIR
           </h2>
-          <p className="text-xs sm:text-sm text-zinc-300 mt-2 max-w-md mx-auto leading-relaxed font-sans px-2">
-            Katalog 24+ gerakan isolasi kabel, Smith machine, dan kurva resistensi konstan sedang dalam tahap akhir kalibrasi biomekanika.
+          <p className="text-xs sm:text-sm text-zinc-300 mt-1.5 max-w-md mx-auto leading-relaxed font-sans px-2">
+            Katalog 28 gerakan Cable &amp; Machine kini sudah terbuka gratis untuk semua pengguna. Paket Pro disiapkan khusus untuk sinkronisasi cloud dan periodisasi otomatis.
           </p>
         </div>
 
         {/* Features Content: scrollable body */}
-        <div className="p-5 sm:p-6 space-y-4 overflow-y-auto custom-scrollbar flex-1">
+        <div className="p-5 sm:p-6 space-y-4 overflow-y-auto min-h-0 flex-1">
           <span className="text-[10px] font-black uppercase tracking-wider text-zinc-500 block">
-            KEUNGGULAN FITUR PRO:
+            RENCANA FITUR PRO BERIKUTNYA:
           </span>
 
           <div className="grid grid-cols-1 gap-3">
@@ -75,24 +75,24 @@ export const ProFeatureModal: React.FC<ProFeatureModalProps> = ({
               <div className="w-9 h-9 rounded-xl bg-amber-400/15 text-amber-400 border border-amber-400/30 flex items-center justify-center shrink-0 mt-0.5">
                 <Layers className="w-4 h-4 stroke-[2.5]" />
               </div>
-              <div className="flex-1">
+              <div className="flex-1 min-w-0">
                 <h4 className="font-metric text-sm font-bold uppercase text-white">
-                  24+ Gerakan Katrol & Smith Machine
+                  Sinkronisasi Cloud Antar Perangkat
                 </h4>
                 <p className="text-xs text-zinc-400 mt-0.5 leading-relaxed">
-                  Lat Pulldown, Cable Crossover, Seated Row, Tricep Pushdown, Cable Lateral Raise, dan Hack Squat dengan form 3D presisi tinggi.
+                  Riwayat set, jadwal 5 minggu, ukuran tubuh, dan log kalori otomatis tersinkron antara HP dan laptop lewat login opsional.
                 </p>
               </div>
             </div>
 
             {/* Feature 2 */}
             <div className="p-3.5 rounded-2xl bg-[#141418] border border-zinc-800 flex items-start gap-3">
-              <div className="w-9 h-9 rounded-xl bg-lime-400/15 text-lime-400 border border-lime-400/30 flex items-center justify-center shrink-0 mt-0.5">
+              <div className="w-9 h-9 rounded-xl bg-[#DFFF00]/15 text-[#DFFF00] border border-[#DFFF00]/30 flex items-center justify-center shrink-0 mt-0.5">
                 <LineChart className="w-4 h-4 stroke-[2.5]" />
               </div>
-              <div className="flex-1">
+              <div className="flex-1 min-w-0">
                 <h4 className="font-metric text-sm font-bold uppercase text-white">
-                  Hypertrophy Periodization & Deload
+                  Hypertrophy Periodization &amp; Deload
                 </h4>
                 <p className="text-xs text-zinc-400 mt-0.5 leading-relaxed">
                   Target RPE harian dan penjadwalan minggu deload otomatis berdasarkan akumulasi kelelahan otot tubuh.
@@ -102,13 +102,13 @@ export const ProFeatureModal: React.FC<ProFeatureModalProps> = ({
           </div>
 
           {/* Interactive VIP Waiting List */}
-          <div className="mt-4 p-4 rounded-2xl bg-[#16161A] border border-amber-500/30">
+          <div className="p-4 rounded-2xl bg-[#16161A] border border-amber-500/30">
             {!joined ? (
               <form onSubmit={handleJoin} className="space-y-2.5">
                 <div className="flex items-center gap-2">
                   <Bell className="w-4 h-4 text-amber-400" />
                   <span className="font-metric text-xs font-black uppercase text-amber-300 tracking-wide">
-                    Dapatkan Akses Awal VIP (Diskon 50%)
+                    Dapatkan Akses Awal VIP · Diskon 50%
                   </span>
                 </div>
                 <div className="flex gap-2">

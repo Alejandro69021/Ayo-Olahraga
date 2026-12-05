@@ -218,8 +218,8 @@ export default function DemoPublicModePage() {
             </div>
             <p className="text-xs text-zinc-400 leading-relaxed">
               {activePlan
-                ? `Program aktif: ${activePlan.name}. Semua riwayat bisa diekspor ke JSON di menu Alat & Data.`
-                : "Tanpa wajib akun. Riwayat set & program tersimpan di IndexedDB dan bisa dibackup ke JSON."}
+                ? `Program aktif: ${activePlan.name}. Semua riwayat latihan dan progres tersimpan aman langsung di perangkatmu.`
+                : "Tanpa wajib akun. Riwayat set, progres beban, dan jadwal latihan tersimpan otomatis di perangkatmu."}
             </p>
           </div>
         </section>

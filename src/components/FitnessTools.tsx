@@ -1,64 +1,24 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import {
-  Scale,
-  Utensils,
-  Plus,
-  Download,
-  Upload,
   Trash2,
   History,
   CheckCircle2,
   AlertCircle,
   Dumbbell,
   Clock,
-  HardDrive,
+  Activity,
+  ArrowRight,
 } from "lucide-react";
 import {
   getAllSessionsOffline,
-  saveWorkoutSessionOffline,
   deleteWorkoutSessionOffline,
   clearAllWorkoutSessionsOffline,
   type WorkoutSessionPayload,
 } from "@/lib/offline-storage";
-import {
-  getProfile,
-  saveProfile,
-  listPlans,
-  savePlan,
-} from "@/lib/program/storage";
-import type { ProgramPlan, UserProfile } from "@/lib/program/program-types";
-
-interface MealPreset {
-  id: string;
-  name: string;
-  calories: number;
-  protein: number;
-  carbs: number;
-  fat: number;
-  portion: string;
-}
-
-interface BackupBundleV1 {
-  app: "ayo-olahraga" | "gerak" | "pakat" | "lockin";
-  version: 1;
-  exportedAt: number;
-  sessions: WorkoutSessionPayload[];
-  profile: UserProfile | null;
-  plans: ProgramPlan[];
-}
-
-const INDONESIAN_MEALS: MealPreset[] = [
-  { id: "padang-rendang", name: "Nasi Padang + Rendang Daging", calories: 680, protein: 32, carbs: 75, fat: 28, portion: "1 porsi komplit" },
-  { id: "ayam-geprek", name: "Ayam Geprek Sambal Bawang + Nasi", calories: 620, protein: 35, carbs: 68, fat: 24, portion: "1 porsi" },
-  { id: "sate-ayam", name: "Sate Ayam Madura + Lontong", calories: 480, protein: 28, carbs: 52, fat: 18, portion: "10 tusuk + lontong" },
-  { id: "gado-gado", name: "Gado-Gado Telur Bumbu Kacang", calories: 380, protein: 16, carbs: 44, fat: 16, portion: "1 porsi" },
-  { id: "soto-ayam", name: "Soto Ayam Bening + Nasi", calories: 410, protein: 24, carbs: 58, fat: 9, portion: "1 mangkuk + nasi" },
-  { id: "telur-balado", name: "Nasi + 2 Telur Balado + Sayur", calories: 450, protein: 20, carbs: 62, fat: 14, portion: "1 piring" },
-  { id: "tempe-tahu", name: "Tempe Orek + Tahu Bacem", calories: 240, protein: 15, carbs: 22, fat: 10, portion: "1 porsi pendamping" },
-  { id: "bubur-ayam", name: "Bubur Ayam Komplit Cakwe", calories: 360, protein: 18, carbs: 54, fat: 8, portion: "1 mangkuk" },
-];
+import { CalorieScannerTab } from "@/components/nutrition/CalorieScannerTab";
 
 export const FitnessTools: React.FC = () => {
   const [activeTab, setActiveTab] = useState<"bmi" | "tdee" | "indo-meals" | "history-backup">("bmi");
@@ -73,23 +33,15 @@ export const FitnessTools: React.FC = () => {
   const [activity, setActivity] = useState<number>(1.375); // 1.2: Sedentary, 1.375: Light, 1.55: Moderate, 1.725: Heavy
   const [goal, setGoal] = useState<"cut" | "maintain" | "bulk">("maintain");
 
-  // Selected Meals tracker
-  const [loggedMeals, setLoggedMeals] = useState<MealPreset[]>([]);
-
-  // Local History & Backup State
+  // Local History State
   const [sessions, setSessions] = useState<WorkoutSessionPayload[]>([]);
-  const [plansCount, setPlansCount] = useState<number>(0);
   const [statusNotice, setStatusNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [confirmClearAll, setConfirmClearAll] = useState<boolean>(false);
 
   const refreshLocalRecords = async () => {
     try {
-      const [loadedSessions, loadedPlans] = await Promise.all([
-        getAllSessionsOffline(),
-        listPlans(),
-      ]);
+      const loadedSessions = await getAllSessionsOffline();
       setSessions(loadedSessions);
-      setPlansCount(loadedPlans?.length ?? 0);
     } catch {
       setSessions([]);
     }
@@ -99,134 +51,10 @@ export const FitnessTools: React.FC = () => {
     refreshLocalRecords();
   }, [activeTab]);
 
-  const handleExportBackup = async () => {
-    try {
-      const [allSessions, profile, plans] = await Promise.all([
-        getAllSessionsOffline(),
-        getProfile(),
-        listPlans(),
-      ]);
-      const payload: BackupBundleV1 = {
-        app: "lockin",
-        version: 1,
-        exportedAt: Date.now(),
-        sessions: allSessions,
-        profile: profile ?? null,
-        plans: plans ?? [],
-      };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], {
-        type: "application/json",
-      });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      const dateStr = new Date().toISOString().slice(0, 10);
-      a.href = url;
-      a.download = `lockin-backup-${dateStr}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      setStatusNotice({
-        type: "ok",
-        text: `Backup berhasil diunduh (${allSessions.length} sesi latihan, ${(plans ?? []).length} program).`,
-      });
-    } catch {
-      setStatusNotice({
-        type: "err",
-        text: "Gagal membuat file backup JSON.",
-      });
-    }
-  };
-
-  const handleImportBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-
-    const MAX_BACKUP_BYTES = 5 * 1024 * 1024; // 5 MB client-side DoS guard
-    const ALLOWED_APPS = new Set(["lockin", "pakat", "gerak", "ayo-olahraga"]);
-    const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
-
-    try {
-      if (file.size > MAX_BACKUP_BYTES) {
-        setStatusNotice({
-          type: "err",
-          text: "Ukuran file backup melebihi batas aman 5 MB.",
-        });
-        return;
-      }
-
-      const raw = await file.text();
-      // Strip prototype-pollution keys during JSON deserialization
-      const parsed = JSON.parse(raw, (key, value) =>
-        FORBIDDEN_KEYS.has(key) ? undefined : value
-      ) as Partial<BackupBundleV1>;
-
-      if (
-        !parsed ||
-        typeof parsed !== "object" ||
-        Array.isArray(parsed) ||
-        (parsed.app !== undefined && !ALLOWED_APPS.has(String(parsed.app)))
-      ) {
-        throw new Error("Format file tidak valid.");
-      }
-
-      let importedSessions = 0;
-      let importedPlans = 0;
-
-      if (Array.isArray(parsed.sessions)) {
-        for (const s of parsed.sessions.slice(0, 1000)) {
-          if (
-            s &&
-            typeof s === "object" &&
-            typeof s.id === "string" &&
-            s.id.length > 0 &&
-            s.id.length <= 128 &&
-            Array.isArray(s.exercises)
-          ) {
-            await saveWorkoutSessionOffline(s);
-            importedSessions++;
-          }
-        }
-      }
-
-      if (parsed.profile && typeof parsed.profile === "object" && !Array.isArray(parsed.profile)) {
-        await saveProfile(parsed.profile as UserProfile);
-      }
-
-      if (Array.isArray(parsed.plans)) {
-        for (const p of parsed.plans.slice(0, 50)) {
-          if (
-            p &&
-            typeof p === "object" &&
-            typeof p.id === "string" &&
-            p.id.length > 0 &&
-            p.id.length <= 128 &&
-            Array.isArray(p.weeks)
-          ) {
-            await savePlan(p);
-            importedPlans++;
-          }
-        }
-      }
-
-      await refreshLocalRecords();
-      setStatusNotice({
-        type: "ok",
-        text: `Data berhasil dipulihkan: ${importedSessions} sesi latihan & ${importedPlans} jadwal program.`,
-      });
-    } catch {
-      setStatusNotice({
-        type: "err",
-        text: "File JSON tidak dikenali. Pastikan menggunakan file backup resmi LOCKIN.",
-      });
-    }
-  };
-
   const handleDeleteSingleSession = async (sessionId: string) => {
     await deleteWorkoutSessionOffline(sessionId);
     await refreshLocalRecords();
-    setStatusNotice({ type: "ok", text: "Sesi latihan berhasil dihapus dari perangkat." });
+    setStatusNotice({ type: "ok", text: "Sesi latihan berhasil dihapus dari riwayat." });
   };
 
   const handleClearAllSessions = async () => {
@@ -260,23 +88,16 @@ export const FitnessTools: React.FC = () => {
   const fatGrams = Math.round((targetCalories * 0.25) / 9);
   const carbsGrams = Math.round((targetCalories - (proteinGrams * 4 + fatGrams * 9)) / 4);
 
-  // Meal totals
-  const totalMealCalories = loggedMeals.reduce((acc, m) => acc + m.calories, 0);
-  const totalMealProtein = loggedMeals.reduce((acc, m) => acc + m.protein, 0);
-
   return (
-    <div className="w-full bg-[#111113] border border-white/[0.08] rounded-3xl p-5 sm:p-6 space-y-6">
+    <div className="w-full bg-[#111113] border border-white/[0.08] rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 space-y-5 sm:space-y-6">
       {/* Header & Tabs */}
-      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 border-b border-white/[0.08] pb-4">
+      <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-3.5 sm:gap-4 border-b border-white/[0.08] pb-4">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[#DFFF00] shrink-0" />
-            <h3 className="text-lg font-black text-white tracking-tight">
-              Alat Kebugaran, Nutrisi &amp; Data Lokal
-            </h3>
-          </div>
-          <p className="text-xs text-zinc-400 mt-0.5">
-            Kalkulator BMI, estimasi TDEE makro, kalori makanan Indonesia, serta riwayat &amp; backup offline.
+          <h3 className="text-base sm:text-lg font-black text-white tracking-tight">
+            Alat Kebugaran &amp; Nutrisi
+          </h3>
+          <p className="text-xs text-zinc-400 mt-0.5 leading-relaxed">
+            Kalkulator BMI, estimasi TDEE makro, scan kalori harian, serta riwayat sesi latihan.
           </p>
         </div>
 
@@ -285,7 +106,7 @@ export const FitnessTools: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveTab("bmi")}
-            className={`px-3.5 py-2 rounded-lg transition-colors min-h-[38px] inline-flex items-center justify-center whitespace-nowrap ${
+            className={`px-3.5 py-2 rounded-lg transition-colors min-h-[42px] sm:min-h-[38px] inline-flex items-center justify-center whitespace-nowrap ${
               activeTab === "bmi"
                 ? "bg-[#DFFF00] text-black"
                 : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
@@ -296,7 +117,7 @@ export const FitnessTools: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveTab("tdee")}
-            className={`px-3.5 py-2 rounded-lg transition-colors min-h-[38px] inline-flex items-center justify-center whitespace-nowrap ${
+            className={`px-3.5 py-2 rounded-lg transition-colors min-h-[42px] sm:min-h-[38px] inline-flex items-center justify-center whitespace-nowrap ${
               activeTab === "tdee"
                 ? "bg-[#DFFF00] text-black"
                 : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
@@ -307,18 +128,18 @@ export const FitnessTools: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveTab("indo-meals")}
-            className={`px-3.5 py-2 rounded-lg transition-colors min-h-[38px] inline-flex items-center justify-center whitespace-nowrap ${
+            className={`px-3.5 py-2 rounded-lg transition-colors min-h-[42px] sm:min-h-[38px] inline-flex items-center justify-center whitespace-nowrap ${
               activeTab === "indo-meals"
                 ? "bg-[#DFFF00] text-black"
                 : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
             }`}
           >
-            Makanan Lokal
+            Scan Kalori
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("history-backup")}
-            className={`px-3.5 py-2 rounded-lg transition-colors min-h-[38px] inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
+            className={`px-3.5 py-2 rounded-lg transition-colors min-h-[42px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 whitespace-nowrap ${
               activeTab === "history-backup"
                 ? "bg-[#DFFF00] text-black"
                 : "text-zinc-400 hover:text-white hover:bg-white/[0.04]"
@@ -563,104 +384,86 @@ export const FitnessTools: React.FC = () => {
         );
       })()}
 
-      {/* TAB 3: INDONESIAN MEALS PRESETS */}
+      {/* TAB 3: SCAN KALORI & ASUPAN HARIAN */}
       {activeTab === "indo-meals" && (
-        <div className="space-y-4 animate-in fade-in duration-150">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-[#18181B] border border-white/[0.08]">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#DFFF00]/15 border border-[#DFFF00]/30 flex items-center justify-center text-[#DFFF00]">
-                <Utensils className="w-5 h-5" />
-              </div>
-              <div>
-                <span className="text-xs font-bold text-white">Log Makanan Hari Ini:</span>
-                <div className="text-xs text-gray-400">
-                  Total: <strong className="text-orange-400 font-mono">{totalMealCalories} kkal</strong> | Protein: <strong className="text-emerald-400 font-mono">{totalMealProtein}g</strong>
-                </div>
-              </div>
-            </div>
-
-            {loggedMeals.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setLoggedMeals([])}
-                className="text-xs font-bold text-rose-400 hover:text-rose-300 self-end sm:self-auto"
-              >
-                Reset Log
-              </button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {INDONESIAN_MEALS.map((meal) => (
-              <div
-                key={meal.id}
-                className="p-3.5 rounded-2xl bg-gray-900/40 border border-gray-800 hover:border-gray-700 flex items-center justify-between gap-3 transition-colors"
-              >
-                <div className="min-w-0">
-                  <h4 className="text-xs font-bold text-white truncate">{meal.name}</h4>
-                  <p className="text-[10px] text-gray-400 mt-0.5">{meal.portion}</p>
-                  <div className="flex items-center gap-2 mt-1.5 text-[11px] font-mono">
-                    <span className="text-orange-400 font-bold">{meal.calories} kkal</span>
-                    <span className="text-gray-600">•</span>
-                    <span className="text-emerald-400 font-semibold">{meal.protein}g Protein</span>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setLoggedMeals((prev) => [...prev, meal])}
-                  className="p-2.5 rounded-xl bg-gray-800 hover:bg-orange-500 hover:text-black text-gray-300 transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center"
-                  title="Tambah ke Log"
-                >
-                  <Plus className="w-4 h-4 stroke-[3]" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
+        <CalorieScannerTab
+          targetCalories={targetCalories}
+          targetProtein={proteinGrams}
+          targetCarbs={carbsGrams}
+          targetFat={fatGrams}
+          onEditTarget={() => setActiveTab("tdee")}
+        />
       )}
 
-      {/* TAB 4: RIWAYAT LATIHAN & BACKUP LOKAL JSON */}
-      {activeTab === "history-backup" && (
+      {/* TAB 4: RINGKASAN & RIWAYAT SESI LATIHAN */}
+      {activeTab === "history-backup" && (() => {
+        const totalCompletedSets = sessions.reduce(
+          (sum, session) =>
+            sum +
+            session.exercises.reduce(
+              (exSum, ex) => exSum + ex.sets.filter((s) => s.completed).length,
+              0
+            ),
+          0
+        );
+        const totalDurationMinutes = sessions.reduce(
+          (sum, session) => sum + Math.max(1, Math.round(session.durationSeconds / 60)),
+          0
+        );
+
+        return (
         <div className="space-y-5 animate-in fade-in duration-150">
-          {/* Backup & Restore Card */}
-          <div className="p-4 rounded-2xl bg-gray-900/70 border border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-lime-400/10 border border-lime-400/30 flex items-center justify-center text-lime-400 shrink-0 mt-0.5">
-                <HardDrive className="w-5 h-5" />
+          {/* Workout History Summary + Direct Analytics Link */}
+          <div className="p-4 sm:p-5 rounded-2xl bg-[#161619] border border-white/[0.08] space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-[#DFFF00]/12 border border-[#DFFF00]/30 flex items-center justify-center text-[#DFFF00] shrink-0">
+                  <Activity className="w-4 h-4" />
+                </div>
+                <div>
+                  <h4 className="text-sm font-bold text-white">
+                    Ringkasan Riwayat Latihan
+                  </h4>
+                  <p className="text-xs text-zinc-400">
+                    Seluruh sesi tersimpan otomatis di perangkatmu tanpa perlu akun.
+                  </p>
+                </div>
               </div>
-              <div>
-                <h4 className="text-xs sm:text-sm font-bold text-white">
-                  Cadangkan &amp; Pulihkan Data Perangkat (Offline JSON)
-                </h4>
-                <p className="text-[11px] text-gray-400 mt-0.5 leading-relaxed">
-                  Tersimpan di perangkat ini:{" "}
-                  <strong className="text-white">{sessions.length} sesi latihan</strong> dan{" "}
-                  <strong className="text-white">{plansCount} program</strong>. Ekspor ke file JSON sebelum ganti HP atau hapus cache browser.
-                </p>
-              </div>
+
+              <Link
+                href="/progress"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[42px] rounded-xl bg-[#DFFF00]/12 hover:bg-[#DFFF00] border border-[#DFFF00]/35 text-[#DFFF00] hover:text-black font-metric font-bold text-xs uppercase tracking-wider transition-colors shrink-0"
+              >
+                <span>Lihat Grafik Progres</span>
+                <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
+              </Link>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={handleExportBackup}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-lime-400 hover:bg-lime-300 text-black font-metric font-bold text-xs uppercase tracking-wider transition-colors min-h-[42px]"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Ekspor JSON</span>
-              </button>
-
-              <label className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 border border-gray-700 text-white font-metric font-bold text-xs uppercase tracking-wider cursor-pointer transition-colors min-h-[42px]">
-                <Upload className="w-3.5 h-3.5 text-lime-400" />
-                <span>Impor JSON</span>
-                <input
-                  type="file"
-                  accept="application/json,.json"
-                  onChange={handleImportBackup}
-                  className="hidden"
-                />
-              </label>
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="p-3 rounded-xl bg-[#111113] border border-white/[0.06]">
+                <span className="text-[10px] font-mono uppercase text-zinc-500 block">
+                  Total Sesi
+                </span>
+                <span className="font-metric text-xl sm:text-2xl font-black text-white tabular-nums mt-0.5 block">
+                  {sessions.length}
+                </span>
+              </div>
+              <div className="p-3 rounded-xl bg-[#111113] border border-white/[0.06]">
+                <span className="text-[10px] font-mono uppercase text-zinc-500 block">
+                  Set Tuntas
+                </span>
+                <span className="font-metric text-xl sm:text-2xl font-black text-[#DFFF00] tabular-nums mt-0.5 block">
+                  {totalCompletedSets}
+                </span>
+              </div>
+              <div className="p-3 rounded-xl bg-[#111113] border border-white/[0.06]">
+                <span className="text-[10px] font-mono uppercase text-zinc-500 block">
+                  Total Waktu
+                </span>
+                <span className="font-metric text-xl sm:text-2xl font-black text-white tabular-nums mt-0.5 block">
+                  {totalDurationMinutes} <span className="text-[11px] font-mono text-zinc-400">mnt</span>
+                </span>
+              </div>
             </div>
           </div>
 
@@ -684,8 +487,8 @@ export const FitnessTools: React.FC = () => {
           {/* Sessions History List */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-gray-400">
-                Riwayat Sesi Latihan ({sessions.length})
+              <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+                Riwayat Sesi Latihan · {sessions.length} sesi
               </span>
 
               {sessions.length > 0 && (
@@ -695,14 +498,14 @@ export const FitnessTools: React.FC = () => {
                       <button
                         type="button"
                         onClick={handleClearAllSessions}
-                        className="px-2.5 py-1 rounded-lg bg-rose-500 text-black text-xs font-bold"
+                        className="px-2.5 py-1.5 rounded-lg bg-rose-500 text-black text-xs font-bold"
                       >
-                        Yakin Kosongkan Semua
+                        Yakin Kosongkan
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmClearAll(false)}
-                        className="px-2.5 py-1 rounded-lg bg-gray-800 text-gray-300 text-xs font-semibold"
+                        className="px-2.5 py-1.5 rounded-lg bg-zinc-800 text-zinc-300 text-xs font-semibold"
                       >
                         Batal
                       </button>
@@ -721,17 +524,17 @@ export const FitnessTools: React.FC = () => {
             </div>
 
             {sessions.length === 0 ? (
-              <div className="p-6 rounded-2xl bg-gray-900/40 border border-gray-800 text-center space-y-1.5">
-                <Dumbbell className="w-6 h-6 text-gray-500 mx-auto" />
-                <p className="text-xs sm:text-sm font-semibold text-gray-300">
+              <div className="p-6 rounded-2xl bg-[#161619] border border-white/[0.06] text-center space-y-1.5">
+                <Dumbbell className="w-6 h-6 text-zinc-500 mx-auto" />
+                <p className="text-xs sm:text-sm font-semibold text-zinc-300">
                   Belum ada riwayat sesi latihan tersimpan
                 </p>
-                <p className="text-xs text-gray-500">
-                  Selesaikan sesi di Tracker atau impor file backup JSON Anda.
+                <p className="text-xs text-zinc-500">
+                  Selesaikan satu sesi di Tracker untuk mulai mencatat riwayat latihanmu.
                 </p>
               </div>
             ) : (
-              <div className="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
+              <div className="space-y-2.5 max-h-[360px] overflow-y-auto pr-1">
                 {sessions.slice(0, 20).map((session) => {
                   const dateLabel = new Date(session.startedAt).toLocaleDateString("id-ID", {
                     day: "numeric",
@@ -743,24 +546,30 @@ export const FitnessTools: React.FC = () => {
                     (sum, ex) => sum + ex.sets.filter((s) => s.completed).length,
                     0
                   );
+                  const volumeText =
+                    session.totalVolumeKg > 0
+                      ? `${session.totalVolumeKg.toLocaleString("id-ID")} KG`
+                      : session.totalReps > 0
+                      ? `${session.totalReps} rep · Berat Badan`
+                      : "Berat Badan";
 
                   return (
                     <div
                       key={session.id}
-                      className="p-3.5 rounded-2xl bg-gray-900/50 border border-gray-800 flex items-center justify-between gap-3"
+                      className="p-3.5 rounded-2xl bg-[#161619] border border-white/[0.06] flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-xs sm:text-sm font-bold text-white truncate">
                             {session.title}
                           </span>
-                          <span className="text-[10px] px-2 py-0.5 rounded bg-gray-800 text-gray-400 font-mono">
+                          <span className="text-[10px] px-2 py-0.5 rounded bg-[#111113] border border-white/[0.06] text-zinc-400 font-mono">
                             {dateLabel}
                           </span>
                         </div>
-                        <div className="flex flex-wrap items-center gap-3 text-[11px] text-gray-400 font-mono">
-                          <span className="text-lime-400 font-bold">
-                            {session.totalVolumeKg.toLocaleString()} KG
+                        <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-zinc-400 font-mono">
+                          <span className="text-[#DFFF00] font-bold">
+                            {volumeText}
                           </span>
                           <span>•</span>
                           <span>{completedSets} set</span>
@@ -774,7 +583,7 @@ export const FitnessTools: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleDeleteSingleSession(session.id)}
-                        className="p-2 rounded-xl bg-gray-900 hover:bg-rose-500/15 border border-gray-800 hover:border-rose-500/40 text-gray-400 hover:text-rose-300 transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center"
+                        className="p-2 rounded-xl bg-[#111113] hover:bg-rose-500/15 border border-white/[0.08] hover:border-rose-500/40 text-zinc-400 hover:text-rose-300 transition-colors shrink-0 min-h-[40px] min-w-[40px] flex items-center justify-center"
                         title="Hapus sesi ini"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -786,7 +595,8 @@ export const FitnessTools: React.FC = () => {
             )}
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 };

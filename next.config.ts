@@ -9,7 +9,7 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://img.youtube.com https://i.ytimg.com",
   "font-src 'self' data:",
-  "connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com",
+  "connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com https://world.openfoodfacts.org https://id.openfoodfacts.org",
   "media-src 'self' blob: data:",
   "frame-src https://www.youtube.com https://www.youtube-nocookie.com",
   "worker-src 'self' blob:",
@@ -44,6 +44,7 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  devIndicators: false,
   serverExternalPackages: ["@electric-sql/pglite", "pg"],
   async headers() {
     return [

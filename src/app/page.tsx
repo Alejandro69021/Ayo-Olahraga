@@ -128,6 +128,7 @@ const CATALOG_FILTERS = [
   { id: "bodyweight", label: "Bodyweight" },
   { id: "kettlebell", label: "Kettlebell" },
   { id: "plate", label: "Plate" },
+  { id: "cable_machine", label: "Cable & Machine" },
 ] as const;
 
 const FAQ_ITEMS = [
@@ -140,12 +141,12 @@ const FAQ_ITEMS = [
     a: "Bisa. LOCKIN dibangun sebagai PWA offline-first. Setelah dibuka sekali atau dipasang ke layar utama, tracker, jadwal 5 minggu, dan riwayat tetap berjalan tanpa internet.",
   },
   {
-    q: "Bagaimana cara pindah HP tanpa login akun?",
-    a: "Buka halaman Tracker, masuk ke tab Alat & Data, lalu pilih Riwayat. Unduh file JSON cadanganmu dan impor kembali di perangkat baru.",
+    q: "Apakah bisa membagikan jadwal latihan ke perangkat lain tanpa login?",
+    a: "Bisa. Buka halaman Program lalu klik Bagikan untuk menyalin kode singkat atau tautan program, lalu tempel di perangkat baru lewat tombol Impor Kode.",
   },
   {
     q: "Seberapa lengkap katalog gerakan dan videonya?",
-    a: `Tersedia ${EXERCISES_DATABASE.length} gerakan terkurasi yang dibagi rata ke 5 kategori alat (Barbell, Dumbbell, Bodyweight, Kettlebell, dan Weight Plate), lengkap dengan panduan teknik serta video tutorial singkat.`,
+    a: `Tersedia ${EXERCISES_DATABASE.length} gerakan terkurasi yang dibagi rata ke 5 kategori alat yaitu Barbell, Dumbbell, Bodyweight, Kettlebell, dan Weight Plate, lengkap dengan panduan teknik serta video tutorial singkat.`,
   },
 ] as const;
 
@@ -331,7 +332,7 @@ export default function LandingPage() {
             {[
               { href: "#fitur", label: "Fitur" },
               { href: "#program", label: "Program 5 Minggu" },
-              { href: "#katalog", label: "Katalog 205 Gerakan" },
+              { href: "#katalog", label: "Katalog 324 Gerakan" },
               { href: "#tampilan", label: "Tampilan Aplikasi" },
               { href: "#faq", label: "FAQ" },
             ].map((item) => (
@@ -721,15 +722,17 @@ export default function LandingPage() {
         {/* 5. INTERACTIVE ANATOMY & CATALOG EXPLORER */}
         <section id="katalog" className="border-t border-white/[0.08]">
           <div className="max-w-7xl mx-auto px-5 sm:px-8 py-20 sm:py-24">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
               {/* Left: Real Interactive Body Anatomy Map */}
-              <div className="lg:col-span-5 space-y-5">
-                <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-zinc-500">
-                  <span className="text-[#DFFF00]">04</span> / PETA ANATOMI OTOT
+              <div className="lg:col-span-5 flex flex-col gap-5">
+                <div>
+                  <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-zinc-500">
+                    <span className="text-[#DFFF00]">04</span> / PETA ANATOMI OTOT
+                  </div>
+                  <h2 className="font-metric text-3xl sm:text-4xl font-black uppercase leading-none text-white mt-1.5">
+                    Pilih otot di tubuh.
+                  </h2>
                 </div>
-                <h2 className="font-metric text-4xl sm:text-5xl font-black uppercase leading-none text-white">
-                  Pilih otot langsung di tubuh.
-                </h2>
 
                 <div className="flex flex-wrap gap-1.5">
                   {QUICK_MUSCLES.map((m) => {
@@ -751,12 +754,14 @@ export default function LandingPage() {
                   })}
                 </div>
 
-                <div className="rounded-3xl bg-[#111113] border border-white/[0.08] p-4">
-                  <MuscleIllustration
-                    selectedMuscles={previewMuscles}
-                    onToggleMuscle={handleTogglePreviewMuscle}
-                  />
-                  <div className="mt-3 pt-3 border-t border-white/[0.08] flex items-center justify-between text-xs font-mono">
+                <div className="flex-1 rounded-3xl bg-[#111113] border border-white/[0.08] p-5 flex flex-col justify-between">
+                  <div className="my-auto py-1">
+                    <MuscleIllustration
+                      selectedMuscles={previewMuscles}
+                      onToggleMuscle={handleTogglePreviewMuscle}
+                    />
+                  </div>
+                  <div className="mt-4 pt-3.5 border-t border-white/[0.08] flex items-center justify-between text-xs font-mono">
                     <span className="text-zinc-400">Otot terpilih</span>
                     <span className="text-[#DFFF00] font-bold tabular-nums">
                       {matchingAnatomyCount} gerakan cocok
@@ -766,13 +771,13 @@ export default function LandingPage() {
               </div>
 
               {/* Right: Clean Hairline Exercise Catalog Table */}
-              <div className="lg:col-span-7 space-y-5">
+              <div className="lg:col-span-7 flex flex-col gap-5">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                   <div>
                     <div className="text-[11px] font-mono uppercase tracking-[0.16em] text-zinc-500">
                       <span className="text-[#DFFF00]">05</span> / PRATINJAU KATALOG
                     </div>
-                    <h3 className="font-metric text-3xl sm:text-4xl font-black uppercase text-white mt-1">
+                    <h3 className="font-metric text-3xl sm:text-4xl font-black uppercase leading-none text-white mt-1.5">
                       {EXERCISES_DATABASE.length} gerakan · 5 kategori alat.
                     </h3>
                   </div>
@@ -801,18 +806,18 @@ export default function LandingPage() {
                   ))}
                 </div>
 
-                <div className="rounded-3xl bg-[#111113] border border-white/[0.08] divide-y divide-white/[0.06] overflow-hidden">
+                <div className="flex-1 rounded-3xl bg-[#111113] border border-white/[0.08] divide-y divide-white/[0.06] overflow-hidden flex flex-col justify-between">
                   {filteredCatalog.map((ex) => (
                     <div
                       key={ex.id}
-                      className="px-5 py-4 flex items-center justify-between gap-4 hover:bg-white/[0.02] transition-colors"
+                      className="flex-1 px-5 py-4 flex items-center justify-between gap-4 hover:bg-white/[0.02] transition-colors"
                     >
                       <div className="min-w-0">
                         <div className="text-sm sm:text-base font-bold text-white truncate">
-                          {ex.name}
+                          {ex.name.replace(/\s*\([^)]*\)/g, "")}
                         </div>
                         <div className="text-xs text-zinc-500 mt-0.5 flex items-center gap-2">
-                          <span>{ex.primaryMuscleName}</span>
+                          <span>{ex.primaryMuscleName.replace(/\s*\([^)]*\)/g, "")}</span>
                           <span>·</span>
                           <span className="font-mono uppercase text-[11px] text-zinc-400">
                             {ex.equipmentLabel}
@@ -992,7 +997,7 @@ export default function LandingPage() {
               <HardDrive className="w-5 h-5 text-[#DFFF00]" />
               <h3 className="text-base font-bold text-white">Data Milikmu Sepenuhnya</h3>
               <p className="text-sm text-zinc-400 leading-relaxed">
-                Tanpa akun wajib. Ekspor dan impor riwayat sesi serta jadwal 5 minggu kapan saja dalam JSON.
+                Tanpa akun wajib. Seluruh riwayat sesi dan jadwal 5 minggu tersimpan lokal di perangkatmu serta bisa dibagikan lewat kode singkat.
               </p>
             </Reveal>
           </div>
@@ -1055,7 +1060,7 @@ export default function LandingPage() {
               <span className="font-metric text-xl font-black uppercase text-white">LOCKIN</span>
             </div>
             <p className="text-sm text-zinc-400 max-w-sm leading-relaxed">
-              Aplikasi tracker latihan offline-first, katalog 205+ gerakan, dan
+              Aplikasi tracker latihan offline-first, katalog 324 gerakan, dan
               koreksi postur kamera 2D untuk latihan yang terukur.
             </p>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-white/[0.12] text-[11px] font-mono text-zinc-400">
@@ -1107,7 +1112,7 @@ export default function LandingPage() {
               </li>
               <li>
                 <a href="#katalog" className="hover:text-[#DFFF00] transition-colors">
-                  Katalog 205 Gerakan
+                  Katalog 324 Gerakan
                 </a>
               </li>
               <li>

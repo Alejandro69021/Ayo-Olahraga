@@ -9,6 +9,7 @@ const EQUIPMENT_LABELS: Record<EquipmentType, string> = {
   bodyweight: "Bodyweight",
   kettlebell: "Kettlebell",
   plate: "Weight Plate",
+  cable_machine: "Cable & Machine",
 };
 
 export interface VerifiedExerciseInput {

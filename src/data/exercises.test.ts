@@ -3,19 +3,19 @@ import { EXERCISES_DATABASE, getDefaultTrackingMode } from "./exercises";
 import { getRuleSetForExercise } from "@/lib/pose/rules/config";
 
 describe("EXERCISES_DATABASE catalog integrity", () => {
-  it("contains at least 200 curated exercises with unique IDs", () => {
-    expect(EXERCISES_DATABASE.length).toBeGreaterThanOrEqual(200);
+  it("contains at least 324 curated exercises with unique IDs", () => {
+    expect(EXERCISES_DATABASE.length).toBeGreaterThanOrEqual(324);
     const ids = EXERCISES_DATABASE.map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("has at least 40 exercises for every equipment type", () => {
+  it("has at least 54 exercises for every equipment type", () => {
     const counts: Record<string, number> = {};
     for (const ex of EXERCISES_DATABASE) {
       counts[ex.equipment] = (counts[ex.equipment] ?? 0) + 1;
     }
-    for (const eq of ["barbell", "dumbbell", "bodyweight", "kettlebell", "plate"]) {
-      expect(counts[eq] ?? 0, `Equipment ${eq} should have >= 40 exercises`).toBeGreaterThanOrEqual(40);
+    for (const eq of ["barbell", "dumbbell", "bodyweight", "kettlebell", "plate", "cable_machine"]) {
+      expect(counts[eq] ?? 0, `Equipment ${eq} should have >= 54 exercises`).toBeGreaterThanOrEqual(54);
     }
   });
 

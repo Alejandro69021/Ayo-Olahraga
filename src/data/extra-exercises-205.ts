@@ -8,6 +8,7 @@ const EQUIPMENT_LABELS: Record<ExerciseDetail["equipment"], string> = {
   bodyweight: "Bodyweight",
   kettlebell: "Kettlebell",
   plate: "Weight Plate",
+  cable_machine: "Cable & Machine",
 };
 
 function makeVerified(input: VerifiedExerciseInput): ExerciseDetail {

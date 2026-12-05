@@ -19,7 +19,10 @@ import {
   Trash2,
   Trophy,
   HardDrive,
+  Share2,
+  Download,
 } from "lucide-react";
+import { toast } from "sonner";
 import { EXERCISES_DATABASE, type ExerciseDetail } from "@/data/exercises";
 import { EXERCISE_META } from "@/data/exercise-meta";
 import { TutorialModal } from "@/components/TutorialModal";
@@ -42,7 +45,9 @@ import {
   type PlannedWeek,
   type ProgramPlan,
 } from "@/lib/program/program-types";
-import { deletePlan, getActivePlan } from "@/lib/program/storage";
+import { deletePlan, getActivePlan, savePlan } from "@/lib/program/storage";
+import { decodeProgramShareCode } from "@/lib/program/share";
+import { ShareProgramModal } from "@/components/program/ShareProgramModal";
 import {
   computeProgramProgress,
   makeProgramSessionKey,
@@ -71,9 +76,23 @@ export const ProgramView: React.FC<ProgramViewProps> = ({ volumePanel }) => {
   const [showAdjustments, setShowAdjustments] = useState<boolean>(false);
   const [tutorialExercise, setTutorialExercise] = useState<ExerciseDetail | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<boolean>(false);
+  const [shareModalMode, setShareModalMode] = useState<"share" | "import" | null>(null);
+  const [incomingSharedPlan, setIncomingSharedPlan] = useState<ProgramPlan | null>(null);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const importParam = new URLSearchParams(window.location.search).get("import");
+      if (importParam) {
+        const decoded = decodeProgramShareCode(importParam);
+        if (decoded) {
+          setIncomingSharedPlan(decoded);
+        } else {
+          toast.error("Tautan program tidak valid atau terpotong.");
+        }
+      }
+    }
+
     let cancelled = false;
     Promise.all([
       getActivePlan(),
@@ -181,6 +200,58 @@ export const ProgramView: React.FC<ProgramViewProps> = ({ volumePanel }) => {
     }
   };
 
+  const handleImportSharedPlan = async (imported: ProgramPlan) => {
+    await savePlan(imported);
+    setPlan(imported);
+    setIncomingSharedPlan(null);
+    if (imported.weeks.length > 0) {
+      setSelectedWeekIndex(imported.weeks[0].weekIndex);
+    }
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("import");
+      window.history.replaceState({}, "", url.pathname + url.search);
+    }
+    toast.success(`Program ${imported.name} berhasil diaktifkan.`);
+  };
+
+  const incomingBanner = incomingSharedPlan ? (
+    <section className="bg-[#141710] border border-[#DFFF00]/50 rounded-2xl p-4 sm:p-5 space-y-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <div className="inline-flex items-center gap-1.5 text-[10px] font-metric font-bold uppercase tracking-widest text-[#DFFF00]">
+            <Share2 className="w-3.5 h-3.5" />
+            <span>Program Dibagikan Teman</span>
+          </div>
+          <h2 className="text-base sm:text-lg font-bold text-white">
+            {incomingSharedPlan.name}
+          </h2>
+          <p className="text-xs text-zinc-300">
+            {GOAL_LABEL_ID[incomingSharedPlan.goal]} · {incomingSharedPlan.level} ·{" "}
+            {incomingSharedPlan.daysPerWeek} hari/minggu · {incomingSharedPlan.mesocycleWeeks} minggu
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => handleImportSharedPlan(incomingSharedPlan)}
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#DFFF00] hover:bg-[#EAFF4D] text-black text-xs font-metric font-extrabold uppercase tracking-wider min-h-[42px]"
+          >
+            <Download className="w-3.5 h-3.5 stroke-[2.5]" />
+            <span>Simpan &amp; Aktifkan</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setIncomingSharedPlan(null)}
+            className="inline-flex items-center px-3 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-300 min-h-[42px]"
+          >
+            Abaikan
+          </button>
+        </div>
+      </div>
+    </section>
+  ) : null;
+
   if (isLoading) {
     return (
       <div className="max-w-xl mx-auto bg-[#111113] border border-white/[0.08] rounded-2xl p-6 text-center text-sm text-zinc-400">
@@ -191,33 +262,53 @@ export const ProgramView: React.FC<ProgramViewProps> = ({ volumePanel }) => {
 
   if (!plan) {
     return (
-      <section className="max-w-xl mx-auto bg-[#111113] border border-white/[0.08] rounded-2xl p-6 sm:p-8 text-center space-y-4">
-        <div className="w-12 h-12 mx-auto rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-          <Dumbbell className="w-6 h-6" />
-        </div>
-        <div className="space-y-1.5">
-          <h2 className="text-lg sm:text-xl font-bold text-white">
-            Belum ada program latihan aktif
-          </h2>
-          <p className="text-sm text-zinc-400 max-w-md mx-auto">
-            Susun jadwal latihan mingguan sesuai tujuan, alat yang Anda miliki, dan kondisi sendi.
-          </p>
-        </div>
-        <div className="pt-1">
-          <Link
-            href="/program/new"
-            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#DFFF00] hover:bg-[#EAFF4D] text-zinc-950 font-bold text-sm transition-colors min-h-[44px]"
-          >
-            <Plus className="w-4 h-4" />
-            Buat Program
-          </Link>
-        </div>
-      </section>
+      <div className="max-w-xl mx-auto space-y-4">
+        {incomingBanner}
+        <section className="bg-[#111113] border border-white/[0.08] rounded-2xl p-6 sm:p-8 text-center space-y-4">
+          <div className="w-12 h-12 mx-auto rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+            <Dumbbell className="w-6 h-6" />
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="text-lg sm:text-xl font-bold text-white">
+              Belum ada program latihan aktif
+            </h2>
+            <p className="text-sm text-zinc-400 max-w-md mx-auto">
+              Susun jadwal latihan mingguan sesuai tujuan, alat yang Anda miliki, dan kondisi sendi, atau impor program dari teman.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <Link
+              href="/program/new"
+              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#DFFF00] hover:bg-[#EAFF4D] text-zinc-950 font-bold text-sm transition-colors min-h-[44px]"
+            >
+              <Plus className="w-4 h-4" />
+              Buat Program
+            </Link>
+            <button
+              type="button"
+              onClick={() => setShareModalMode("import")}
+              className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 font-semibold text-sm transition-colors min-h-[44px]"
+            >
+              <Download className="w-4 h-4 text-[#DFFF00]" />
+              Impor Kode
+            </button>
+          </div>
+        </section>
+
+        <ShareProgramModal
+          open={shareModalMode !== null}
+          mode={shareModalMode ?? "import"}
+          plan={null}
+          onClose={() => setShareModalMode(null)}
+          onImportPlan={handleImportSharedPlan}
+        />
+      </div>
     );
   }
 
   return (
     <>
+      {incomingBanner && <div className="mb-5">{incomingBanner}</div>}
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-6 items-start">
         <div className="min-w-0 space-y-5">
           {/* Ringkasan Program Aktif */}
@@ -251,6 +342,15 @@ export const ProgramView: React.FC<ProgramViewProps> = ({ volumePanel }) => {
               </div>
 
               <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShareModalMode("share")}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 hover:border-[#DFFF00]/50 text-xs font-semibold text-zinc-200 hover:text-[#DFFF00] transition-colors min-h-[44px]"
+              title="Bagikan atau impor program lewat tautan"
+            >
+              <Share2 className="w-3.5 h-3.5 text-[#DFFF00]" />
+              Bagikan
+            </button>
             <Link
               href="/program/new"
               className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-semibold text-zinc-200 transition-colors min-h-[44px]"
@@ -677,6 +777,14 @@ export const ProgramView: React.FC<ProgramViewProps> = ({ volumePanel }) => {
       <TutorialModal
         exercise={tutorialExercise}
         onClose={() => setTutorialExercise(null)}
+      />
+
+      <ShareProgramModal
+        open={shareModalMode !== null}
+        mode={shareModalMode ?? "share"}
+        plan={plan}
+        onClose={() => setShareModalMode(null)}
+        onImportPlan={handleImportSharedPlan}
       />
     </>
   );

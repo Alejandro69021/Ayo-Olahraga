@@ -265,14 +265,14 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
       ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
       // Clean dark scrim at top & bottom for text legibility
       const topGrad = ctx.createLinearGradient(0, 0, 0, 420);
-      topGrad.addColorStop(0, "rgba(9,9,11,0.72)");
+      topGrad.addColorStop(0, "rgba(9,9,11,0.58)"); topGrad.addColorStop(0.55, "rgba(9,9,11,0.2)");
       topGrad.addColorStop(1, "rgba(9,9,11,0)");
       ctx.fillStyle = topGrad;
       ctx.fillRect(0, 0, W, 420);
 
       const botGrad = ctx.createLinearGradient(0, H - 760, 0, H);
       botGrad.addColorStop(0, "rgba(9,9,11,0)");
-      botGrad.addColorStop(1, "rgba(9,9,11,0.88)");
+      botGrad.addColorStop(0.45, "rgba(9,9,11,0.34)"); botGrad.addColorStop(1, "rgba(9,9,11,0.74)");
       ctx.fillStyle = botGrad;
       ctx.fillRect(0, H - 760, W, 760);
     };
@@ -385,7 +385,7 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
       if (bgPhotoUrl) {
         await drawCoverPhoto(bgPhotoUrl);
       } else {
-        ctx.clearRect(0, 0, W, H);
+        ctx.clearRect(0, 0, W, H); const topSil = ctx.createLinearGradient(0, 0, 0, 440); topSil.addColorStop(0, "rgba(9,9,11,0.62)"); topSil.addColorStop(0.55, "rgba(9,9,11,0.22)"); topSil.addColorStop(1, "rgba(9,9,11,0)"); ctx.fillStyle = topSil; ctx.fillRect(0, 0, W, 440); const botSil = ctx.createLinearGradient(0, H - 820, 0, H); botSil.addColorStop(0, "rgba(9,9,11,0)"); botSil.addColorStop(0.45, "rgba(9,9,11,0.34)"); botSil.addColorStop(1, "rgba(9,9,11,0.74)"); ctx.fillStyle = botSil; ctx.fillRect(0, H - 820, W, 820);
       }
 
       // Top Left Brand
@@ -860,7 +860,7 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
                     }}
                   />
                 )}
-                <div className="relative z-10 p-4 flex items-center justify-between bg-black/55">
+                <div className="relative z-10 p-4 pb-10 flex items-center justify-between bg-gradient-to-b from-black/65 via-black/25 to-transparent [text-shadow:0_2px_10px_rgba(0,0,0,0.75)]">
                   <div className="flex items-center gap-1.5">
                     <div className="w-5 h-5 rounded bg-[#DFFF00] text-black flex items-center justify-center">
                       <BrandLogo className="w-3.5 h-3.5" />
@@ -870,7 +870,7 @@ export const WorkoutSummaryModal: React.FC<WorkoutSummaryModalProps> = ({
                   <span className="text-[9px] font-mono text-zinc-300">{dateStamp}</span>
                 </div>
 
-                <div className="relative z-10 p-4 pt-10 mt-auto bg-black/75 space-y-2.5">
+                <div className="relative z-10 p-4 pt-20 mt-auto bg-gradient-to-t from-black/75 via-black/40 to-transparent space-y-2.5 [text-shadow:0_2px_12px_rgba(0,0,0,0.8)]">
                   <div>
                     <div className="text-[9px] font-mono uppercase tracking-wider text-[#DFFF00]">
                       {sessionTitle}

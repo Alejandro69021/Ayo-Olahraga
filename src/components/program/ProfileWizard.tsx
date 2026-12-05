@@ -12,7 +12,6 @@ import {
   Info,
   ShieldAlert,
   SlidersHorizontal,
-  Sparkles,
   Target,
 } from "lucide-react";
 import { EXERCISES_DATABASE } from "@/data/exercises";
@@ -73,6 +72,7 @@ const EQUIPMENT_OPTIONS: Array<{ id: EquipmentId; label: string; hint: string }>
   { id: "dumbbell", label: "Dumbbell", hint: "Beban bebas sepasang" },
   { id: "kettlebell", label: "Kettlebell", hint: "Ayunan & balistik" },
   { id: "plate", label: "Weight Plate", hint: "Pelat beban pegangan" },
+  { id: "cable_machine", label: "Cable & Machine", hint: "Katrol, Smith, dan mesin gym" },
   { id: "bodyweight", label: "Berat Badan", hint: "Selalu tersedia tanpa alat" },
 ];
 
@@ -836,12 +836,11 @@ export const ProfileWizard: React.FC = () => {
       >
         <div className="flex items-start justify-between gap-2 pb-3 border-b border-white/[0.06]">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 text-[10px] font-metric font-bold uppercase tracking-widest text-[#DFFF00]">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Live Blueprint LOCKIN</span>
+            <div className="text-[10px] font-metric font-bold uppercase tracking-widest text-[#DFFF00]">
+              Ringkasan Program
             </div>
             <h3 className="font-metric text-base font-extrabold uppercase text-white leading-tight">
-              Cetak Biru Program Anda
+              Rencana Latihan Anda
             </h3>
           </div>
           <span className="px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-700 text-[10px] font-metric font-bold uppercase tracking-wider text-zinc-300 shrink-0">
