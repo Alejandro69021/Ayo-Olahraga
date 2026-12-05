@@ -128,23 +128,33 @@ export async function searchOpenFoodFacts(
   const trimmed = query.trim();
   if (trimmed.length < 2) return [];
 
-  const url = `https://id.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(
-    trimmed
-  )}&search_simple=1&action=process&json=1&page_size=8&fields=code,product_name,product_name_id,brands,serving_size,nutriments`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6500);
 
-  const res = await fetch(url, {
-    method: "GET",
-    headers: { Accept: "application/json" },
-  });
+  try {
+    const url = `https://world.openfoodfacts.org/api/v2/search?search_terms=${encodeURIComponent(
+      trimmed
+    )}&page_size=8&fields=code,product_name,product_name_id,brands,serving_size,nutriments`;
 
-  if (!res.ok) {
-    throw new Error("Gagal mencari produk di Open Food Facts.");
+    const res = await fetch(url, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    });
+
+    if (!res.ok) {
+      return [];
+    }
+
+    const data = (await res.json()) as { products?: OpenFoodFactsProduct[] };
+    if (!Array.isArray(data.products)) return [];
+
+    return data.products
+      .map((p) => normalizeOpenFoodFactsProduct(p, "search"))
+      .filter((item): item is FoodScanResult => item !== null && item.calories > 0);
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
   }
-
-  const data = (await res.json()) as { products?: OpenFoodFactsProduct[] };
-  if (!Array.isArray(data.products)) return [];
-
-  return data.products
-    .map((p) => normalizeOpenFoodFactsProduct(p, "search"))
-    .filter((item): item is FoodScanResult => item !== null && item.calories > 0);
 }
