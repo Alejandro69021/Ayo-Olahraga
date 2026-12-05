@@ -14,6 +14,8 @@ body {
   background: var(--background);
   font-family: var(--font-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 /* Athletic condensed display font */
@@ -92,6 +94,7 @@ html {
   scroll-behavior: smooth;
   background-color: #09090B;
   color-scheme: dark;
+  overflow-x: clip;
 }
 
 /* Landing page ticker */

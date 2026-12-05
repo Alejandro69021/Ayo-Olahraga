@@ -312,7 +312,7 @@ export default function LandingPage() {
             )}
             <Link
               href={hasActiveProgram ? "/program" : "/tracker"}
-              className="inline-flex items-center gap-2 px-5 h-9 rounded-full bg-[#DFFF00] hover:bg-[#EAFF4D] text-black text-xs sm:text-sm font-bold tracking-tight transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 sm:px-5 h-9 rounded-full bg-[#DFFF00] hover:bg-[#EAFF4D] text-black text-xs sm:text-sm font-bold tracking-tight transition-colors whitespace-nowrap"
             >
               <span>{hasActiveProgram ? "Lanjut Program" : "Buka Aplikasi"}</span>
             </Link>
@@ -351,16 +351,16 @@ export default function LandingPage() {
 
       <main>
         {/* 2. HERO SECTION — Editorial Typography + Live Interactive Session Panel */}
-        <section className="max-w-7xl mx-auto px-5 sm:px-8 pt-14 pb-20 sm:pt-20 sm:pb-28">
+        <section className="max-w-7xl mx-auto px-4 sm:px-8 pt-10 pb-14 sm:pt-20 sm:pb-28">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
             {/* Left Editorial Copy */}
             <div className="lg:col-span-7 space-y-7 animate-hero-enter">
-              <div className="flex items-center gap-3 text-[11px] font-mono uppercase tracking-[0.18em] text-zinc-500">
+              <div className="flex items-center gap-2.5 text-[10px] sm:text-[11px] font-mono uppercase tracking-[0.12em] sm:tracking-[0.18em] text-zinc-500">
                 <span className="w-6 h-px bg-[#DFFF00]" />
                 <span>OFFLINE-FIRST WORKOUT TRACKER &amp; AI FORM COACH</span>
               </div>
 
-              <h1 className="font-metric text-5xl sm:text-7xl lg:text-[78px] font-black uppercase leading-[0.94] tracking-tight text-white">
+              <h1 className="font-metric text-[42px] sm:text-7xl lg:text-[78px] font-black uppercase leading-[0.96] tracking-tight text-white">
                 Latihan terukur.
                 <br />
                 Postur terjaga.
@@ -373,10 +373,10 @@ export default function LandingPage() {
                 dan koreksi teknik langsung lewat kamera HP — bekerja penuh tanpa sinyal dan tanpa login.
               </p>
 
-              <div className="flex flex-wrap items-center gap-3 pt-1">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3 pt-1">
                 <Link
                   href="/tracker"
-                  className="inline-flex items-center gap-2.5 px-7 h-12 rounded-full bg-[#DFFF00] hover:bg-[#EAFF4D] text-black text-sm font-extrabold tracking-tight transition-colors"
+                  className="inline-flex items-center justify-center gap-2.5 px-6 sm:px-7 h-12 rounded-full bg-[#DFFF00] hover:bg-[#EAFF4D] text-black text-sm font-extrabold tracking-tight transition-colors"
                 >
                   <span>{hasActiveProgram ? "Buka Tracker" : "Mulai Latihan"}</span>
                   <ArrowRight className="w-4 h-4" />
@@ -384,7 +384,7 @@ export default function LandingPage() {
                 {!hasActiveProgram && (
                   <Link
                     href="/program/new"
-                    className="inline-flex items-center gap-2 px-6 h-12 rounded-full border border-white/[0.14] hover:border-white/30 text-sm font-semibold text-white transition-colors"
+                    className="inline-flex items-center justify-center gap-2 px-6 h-12 rounded-full border border-white/[0.14] hover:border-white/30 text-sm font-semibold text-white transition-colors"
                   >
                     <span>Buat Program 5 Minggu</span>
                   </Link>
@@ -392,7 +392,7 @@ export default function LandingPage() {
               </div>
 
               {/* Clean Numeric Strip */}
-              <div className="pt-7 border-t border-white/[0.08] grid grid-cols-3 gap-6 max-w-lg">
+              <div className="pt-6 border-t border-white/[0.08] grid grid-cols-3 gap-3 sm:gap-6 max-w-lg">
                 <div>
                   <div className="font-metric text-3xl sm:text-4xl font-black text-white tabular-nums">
                     {EXERCISES_DATABASE.length}

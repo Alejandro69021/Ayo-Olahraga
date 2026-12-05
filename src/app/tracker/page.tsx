@@ -1675,7 +1675,7 @@ export default function HomePage() {
 
                             return (
                               <div className="space-y-2.5 pt-2 border-t border-zinc-800/80">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2">
                                   <div className="inline-flex items-center p-0.5 rounded-xl bg-[#0A0B0D] border border-zinc-800">
                                     <button
                                       type="button"
@@ -1964,7 +1964,7 @@ export default function HomePage() {
                                     </div>
 
                                     {/* Steppers: Bodyweight BW Badge OR Weight Stepper + Reps/Detik Stepper */}
-                                    <div className="grid grid-cols-2 gap-2.5">
+                                    <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2.5">
                                       {showWeightStepper ? (
                                         <ChunkyStepper
                                           label={isBodyweight ? "Beban Tambahan" : "Beban"}

@@ -117,7 +117,7 @@ export default function RootLayout({
       </head>
       <body
         suppressHydrationWarning
-        className="min-h-screen bg-[#09090B] text-zinc-100 flex flex-col antialiased selection:bg-[#DFFF00] selection:text-black"
+        className="min-h-screen bg-[#09090B] text-zinc-100 flex flex-col antialiased overflow-x-clip selection:bg-[#DFFF00] selection:text-black"
       >
         {children}
         <Toaster

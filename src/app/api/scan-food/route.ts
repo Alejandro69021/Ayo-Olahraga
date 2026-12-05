@@ -10,12 +10,49 @@ const ALLOWED_MIME_TYPES = new Set([
 const MAX_BASE64_CHARS = 5_500_000; // ~4 MB binary image
 const DAILY_LIMIT_PER_IP = 25;
 const WINDOW_MS = 24 * 60 * 60 * 1000;
+const MAX_TRACKED_IPS = 5000;
+const SAFE_MODEL_RE = /^[a-z0-9][a-z0-9.-]{1,60}$/i;
+const SECURE_HEADERS = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 
-// Simple in-memory rate limiter per IP to protect server quota
+// Bounded in-memory rate limiter per IP to prevent memory DoS and quota abuse
 const ipUsageMap = new Map<string, { count: number; resetAt: number }>();
+
+function isSameOriginRequest(req: NextRequest): boolean {
+  const secFetchSite = req.headers.get('sec-fetch-site');
+  if (secFetchSite && secFetchSite === 'cross-site') return false;
+  const origin = req.headers.get('origin');
+  const host = req.headers.get('host');
+  if (!origin || !host) return true;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
+function hasValidImageMagicBytes(base64: string, mimeType: string): boolean {
+  try {
+    const head = Buffer.from(base64.slice(0, 32), 'base64');
+    if (head.length < 12) return false;
+    const isJpeg = head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+    const isPng = head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e && head[3] === 0x47;
+    const isWebp = head[0] === 0x52 && head[1] === 0x49 && head[2] === 0x46 && head[3] === 0x46 && head[8] === 0x57 && head[9] === 0x45 && head[10] === 0x42 && head[11] === 0x50;
+    if (mimeType === 'image/png') return isPng;
+    if (mimeType === 'image/webp') return isWebp;
+    return isJpeg || isPng || isWebp;
+  } catch {
+    return false;
+  }
+}
 
 function checkRateLimit(ip: string): { allowed: boolean; remaining: number } {
   const now = Date.now();
+  if (ipUsageMap.size > MAX_TRACKED_IPS) {
+    for (const [k, v] of ipUsageMap.entries()) {
+      if (now > v.resetAt) ipUsageMap.delete(k);
+    }
+    if (ipUsageMap.size > MAX_TRACKED_IPS) ipUsageMap.clear();
+  }
   const record = ipUsageMap.get(ip);
 
   if (!record || now > record.resetAt) {
@@ -46,10 +83,17 @@ function toCleanInt(value: unknown): number {
 }
 
 export async function POST(req: NextRequest) {
+  if (!isSameOriginRequest(req)) {
+    return NextResponse.json(
+      { code: "FORBIDDEN_ORIGIN", error: "Permintaan lintas situs ditolak." },
+      { status: 403, headers: SECURE_HEADERS }
+    );
+  }
   const apiKey = process.env.GEMINI_API_KEY?.trim();
-  const configuredModel = process.env.GEMINI_MODEL?.trim();
+  const configuredModel =
+    process.env.GEMINI_VISION_MODEL?.trim() || process.env.GEMINI_MODEL?.trim();
   const model =
-    !configuredModel || configuredModel === "gemini-2.5-flash"
+    !configuredModel || configuredModel === "gemini-2.5-flash" || !SAFE_MODEL_RE.test(configuredModel)
       ? "gemini-3.5-flash-lite"
       : configuredModel;
 
@@ -98,14 +142,14 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const rawBase64 = (body.imageBase64 || "").replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, "").trim();
-  if (!rawBase64 || rawBase64.length > MAX_BASE64_CHARS) {
+  const rawBase64 = (body.imageBase64 || "").replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, "").replace(/\s+/g, "").trim();
+  if (!rawBase64 || rawBase64.length > MAX_BASE64_CHARS || !/^[A-Za-z0-9+/=]+$/.test(rawBase64) || !hasValidImageMagicBytes(rawBase64, mimeType)) {
     return NextResponse.json(
       {
         code: "INVALID_IMAGE",
-        error: "Ukuran gambar tidak valid atau melebihi batas 4 MB.",
+        error: "File gambar tidak valid, rusak, atau melebihi batas 4 MB.",
       },
-      { status: 400 }
+      { status: 400, headers: SECURE_HEADERS }
     );
   }
 
