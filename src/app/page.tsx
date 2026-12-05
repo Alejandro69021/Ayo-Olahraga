@@ -138,7 +138,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "Bisa dipakai kalau di gym tidak ada sinyal?",
-    a: "Bisa. LOCKIN dibangun sebagai PWA offline-first. Setelah dibuka sekali atau dipasang ke layar utama, tracker, jadwal 5 minggu, dan riwayat tetap berjalan tanpa internet.",
+    a: "Bisa. LOKCIN dibangun sebagai PWA offline-first. Setelah dibuka sekali atau dipasang ke layar utama, tracker, jadwal 5 minggu, dan riwayat tetap berjalan tanpa internet.",
   },
   {
     q: "Apakah bisa membagikan jadwal latihan ke perangkat lain tanpa login?",
@@ -277,7 +277,7 @@ export default function LandingPage() {
               <BrandLogo className="w-5 h-5" />
             </div>
             <span className="font-metric text-xl font-black tracking-tight uppercase text-white">
-              LOCKIN
+              LOKCIN
             </span>
           </Link>
 
@@ -1057,7 +1057,7 @@ export default function LandingPage() {
               <div className="w-8 h-8 rounded-lg bg-[#DFFF00] text-black flex items-center justify-center">
                 <BrandLogo className="w-5 h-5" />
               </div>
-              <span className="font-metric text-xl font-black uppercase text-white">LOCKIN</span>
+              <span className="font-metric text-xl font-black uppercase text-white">LOKCIN</span>
             </div>
             <p className="text-sm text-zinc-400 max-w-sm leading-relaxed">
               Aplikasi tracker latihan offline-first, katalog 324 gerakan, dan
@@ -1131,7 +1131,7 @@ export default function LandingPage() {
 
         <div className="border-t border-white/[0.08]">
           <div className="max-w-7xl mx-auto px-5 sm:px-8 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] font-mono uppercase tracking-wider text-zinc-500">
-            <span>&copy; 2026 LOCKIN · INDUSTRIAL FITNESS ENGINE</span>
+            <span>&copy; 2026 LOKCIN · INDUSTRIAL FITNESS ENGINE</span>
             <span>OFFLINE-FIRST · TANPA LOGIN</span>
           </div>
         </div>

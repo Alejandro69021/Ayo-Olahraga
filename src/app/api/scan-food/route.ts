@@ -110,7 +110,7 @@ export async function POST(req: NextRequest) {
   }
 
   const prompt = [
-    "Kamu adalah ahli gizi olahraga yang menganalisis foto makanan atau minuman untuk aplikasi fitness Indonesia LOCKIN.",
+    "Kamu adalah ahli gizi olahraga yang menganalisis foto makanan atau minuman untuk aplikasi fitness Indonesia LOKCIN.",
     "Identifikasi hidangan yang terlihat di foto secara realistis, termasuk masakan Indonesia seperti nasi padang, ayam geprek, warteg, soto, sate, bakso, gorengan, kopi susu, serta makanan internasional.",
     "Aturan wajib:",
     "1. Jika gambar BUKAN makanan atau minuman, set isFood ke false dan jelaskan singkat di notes.",

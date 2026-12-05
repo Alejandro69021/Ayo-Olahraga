@@ -24,7 +24,7 @@ describe("program share & import", () => {
   it("melakukan encode dan decode kode program secara presisi", () => {
     const plan = generatePlan(sampleProfile);
     const code = encodeProgramShareCode(plan);
-    expect(code.startsWith("LOCKIN1_")).toBe(true);
+    expect(code.startsWith("LOKCIN1_")).toBe(true);
 
     const decoded = decodeProgramShareCode(code);
     expect(decoded).not.toBeNull();
@@ -37,8 +37,8 @@ describe("program share & import", () => {
 
   it("mendekode langsung dari tautan URL penuh", () => {
     const plan = generatePlan(sampleProfile);
-    const url = buildProgramShareUrl(plan, "https://lockin.app");
-    expect(url).toContain("https://lockin.app/program?import=LOCKIN1_");
+    const url = buildProgramShareUrl(plan, "https://lokcin.app");
+    expect(url).toContain("https://lokcin.app/program?import=LOKCIN1_");
 
     const decoded = decodeProgramShareCode(url);
     expect(decoded).not.toBeNull();
@@ -48,6 +48,6 @@ describe("program share & import", () => {
   it("menolak kode rusak atau tidak valid secara aman", () => {
     expect(decodeProgramShareCode("")).toBeNull();
     expect(decodeProgramShareCode("bukan-kode-valid")).toBeNull();
-    expect(decodeProgramShareCode("LOCKIN1_!!!invalid-base64")).toBeNull();
+    expect(decodeProgramShareCode("LOKCIN1_!!!invalid-base64")).toBeNull();
   });
 });

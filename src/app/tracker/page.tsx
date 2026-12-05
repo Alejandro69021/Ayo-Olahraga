@@ -955,7 +955,7 @@ export default function HomePage() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="font-metric text-xl sm:text-2xl font-extrabold uppercase tracking-tight text-white group-hover:text-[#DFFF00] transition-colors leading-none">
-                  LOCKIN
+                  LOKCIN
                 </h1>
                 
               </div>

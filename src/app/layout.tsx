@@ -26,7 +26,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "LOCKIN | Industrial Fitness Engine",
+  title: "LOKCIN | Industrial Fitness Engine",
   description: "Next-gen offline-first fitness tracker, biomechanical heatmap, and smart progressive overload",
   manifest: "/manifest.webmanifest",
   icons: {

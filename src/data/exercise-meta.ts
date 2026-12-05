@@ -1,5 +1,5 @@
 /**
- * Metadata penyusun program (Program Builder) — LOCKIN
+ * Metadata penyusun program (Program Builder) — LOKCIN
  *
  * Melengkapi src/data/exercises.ts (yang sudah punya primaryMuscle, secondaryMuscles, difficulty).
  * Setiap gerakan (154 gerakan) dipetakan secara EKSPLISIT (tanpa tebakan string ID) agar pola gerak,
@@ -251,7 +251,7 @@ export const EXERCISE_META: Record<string, ExerciseMeta> = {
   "plate-thruster":          m("full-body", "main", 2, 2, "external", [8, 15], false, false, ["knee", "shoulder"]),
 
   // =========================================================================
-  // 6. EXTRA 51 GERAKAN (TOTAL 205 GERAKAN LOCKIN)
+  // 6. EXTRA 51 GERAKAN (TOTAL 205 GERAKAN LOKCIN)
   // =========================================================================
   // Barbell Extra (10)
   "bb-pause-back-squat":      m("squat", "main", 3, 3, "external", [4, 8], true, false, ["knee", "lowerBack"]),

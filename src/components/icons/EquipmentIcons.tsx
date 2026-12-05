@@ -6,7 +6,7 @@ interface IconProps extends React.SVGProps<SVGSVGElement> {
 }
 
 /**
- * Custom Sports-Grade Geometric SVG Icon System for LOCKIN.
+ * Custom Sports-Grade Geometric SVG Icon System for LOKCIN.
  * Crisp solid/monoline geometry, zero childish stickmen, zero muddy fillOpacity.
  */
 
@@ -20,7 +20,7 @@ export function BrandLogo({ className = "w-6 h-6", ...props }: IconProps) {
       aria-hidden="true"
       {...props}
     >
-      {/* LOCKIN Geometric L + Target-Lock Mark */}
+      {/* LOKCIN Geometric L + Target-Lock Mark */}
       <rect x="10" y="10" width="12" height="44" rx="3.5" fill="currentColor" />
       <rect x="10" y="42" width="44" height="12" rx="3.5" fill="currentColor" />
       <rect x="29" y="10" width="25" height="9" rx="2.8" fill="currentColor" fillOpacity="0.88" />

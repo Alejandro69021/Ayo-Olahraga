@@ -47,7 +47,7 @@ export const ShareProgramModal: React.FC<ShareProgramModalProps> = ({
   const shareUrl = useMemo(() => {
     if (!plan) return "";
     const origin =
-      typeof window !== "undefined" ? window.location.origin : "https://lockin.app";
+      typeof window !== "undefined" ? window.location.origin : "https://lokcin.app";
     return buildProgramShareUrl(plan, origin);
   }, [plan]);
 
@@ -78,8 +78,8 @@ export const ShareProgramModal: React.FC<ShareProgramModalProps> = ({
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
         await navigator.share({
-          title: `LOCKIN · ${plan.name}`,
-          text: `Coba program latihan ${plan.daysPerWeek} hari ini di LOCKIN`,
+          title: `LOKCIN · ${plan.name}`,
+          text: `Coba program latihan ${plan.daysPerWeek} hari ini di LOKCIN`,
           url: shareUrl,
         });
       } catch {
@@ -125,7 +125,7 @@ export const ShareProgramModal: React.FC<ShareProgramModalProps> = ({
           <div className="space-y-0.5">
             <div className="inline-flex items-center gap-1.5 text-[10px] font-metric font-bold uppercase tracking-widest text-[#DFFF00]">
               <Share2 className="w-3.5 h-3.5" />
-              <span>Berbagi Rutinitas LOCKIN</span>
+              <span>Berbagi Rutinitas LOKCIN</span>
             </div>
             <h3 className="font-metric text-lg font-extrabold uppercase text-white">
               {activeMode === "share" ? "Bagikan Program" : "Impor Program Teman"}
@@ -225,7 +225,7 @@ export const ShareProgramModal: React.FC<ShareProgramModalProps> = ({
         ) : (
           <div className="space-y-3">
             <p className="text-xs text-zinc-400 leading-relaxed">
-              Tempel tautan berbagi atau kode berawalan <code className="text-[#DFFF00]">LOCKIN1_</code> dari temanmu untuk langsung mengaktifkan jadwalnya.
+              Tempel tautan berbagi atau kode berawalan <code className="text-[#DFFF00]">LOKCIN1_</code> dari temanmu untuk langsung mengaktifkan jadwalnya.
             </p>
 
             <textarea
@@ -235,7 +235,7 @@ export const ShareProgramModal: React.FC<ShareProgramModalProps> = ({
                 setImportInput(e.target.value);
                 setImportError("");
               }}
-              placeholder="Tempel tautan atau kode LOCKIN1_... di sini"
+              placeholder="Tempel tautan atau kode LOKCIN1_... di sini"
               className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2.5 text-xs font-mono text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#DFFF00]"
             />
 

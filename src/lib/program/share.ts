@@ -9,7 +9,7 @@ import {
   type ProgramPlan,
 } from "./program-types";
 
-const SHARE_PREFIX = "LOCKIN1_";
+const SHARE_PREFIX = "LOKCIN1_";
 const VALID_EXERCISE_IDS = new Set(EXERCISES_DATABASE.map((e) => e.id));
 const VALID_GOALS = new Set<Goal>(["otot", "diet", "kekuatan", "umum"]);
 const VALID_LEVELS = new Set<Level>(["Pemula", "Menengah", "Lanjutan"]);
@@ -214,7 +214,7 @@ export function decodeProgramShareCode(codeOrUrl: string): ProgramPlan | null {
       mesocycleWeeks,
       weeks,
       rationale: [
-        `Program ini diimpor dari tautan berbagi LOCKIN dengan struktur ${daysPerWeek} hari per minggu selama ${mesocycleWeeks} minggu.`,
+        `Program ini diimpor dari tautan berbagi LOKCIN dengan struktur ${daysPerWeek} hari per minggu selama ${mesocycleWeeks} minggu.`,
       ],
       warnings: [],
     };

@@ -5,7 +5,7 @@ import { Pool } from "pg";
 import "dotenv/config";
 
 async function main() {
-  console.log("[db] Menyiapkan database LOCKIN...");
+  console.log("[db] Menyiapkan database LOKCIN...");
 
   const schemaPath = path.join(process.cwd(), "src", "db", "schema.sql");
   const seedPath = path.join(process.cwd(), "src", "db", "seed-muscles.sql");

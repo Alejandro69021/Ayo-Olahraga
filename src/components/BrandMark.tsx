@@ -7,7 +7,7 @@ interface BrandMarkProps {
 }
 
 /**
- * Custom Industrial L + Lock-In Reticle mark for LOCKIN.
+ * Custom Industrial L + Lock-In Reticle mark for LOKCIN.
  * Sharp geometric L monogram paired with a Volt target-lock corner and precision core.
  */
 export function BrandMark({
