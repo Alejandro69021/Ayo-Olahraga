@@ -217,7 +217,7 @@ describe("Logika Gerbang Pose & Umur Koreksi (gating.ts)", () => {
         expect(lastResult.sessionState).toBe("WAITING");
         expect(lastResult.positionOk).toBe(false);
         expect(lastResult.statusMessage).toBe(
-          "Ambil posisi push-up (badan lurus, tampak samping)"
+          "Ambil posisi push-up, badan lurus tampak samping"
         );
         expect(lastResult.counterUpdate.repsCount).toBe(0);
         expect(lastResult.counterUpdate.activeCues).toEqual([]);
@@ -507,6 +507,65 @@ describe("Logika Gerbang Pose & Umur Koreksi (gating.ts)", () => {
       const rLong = gate.processFrame(null, { cameraConnected: true, stage: "active", timestampMs: 3500 });
       expect(rLong.sessionState).toBe("WAITING");
       expect(rLong.statusMessage).toBe("Tubuh tidak terdeteksi");
+    });
+
+    it("push-up dari sudut kamera serong 45 derajat di lantai tetap masuk ACTIVE dan menghitung repetisi", () => {
+      const gate = new PoseGate(PUSHUP_RULESET, "bw-pushup");
+      const makeDiagonalPushup = (elbowAngleDeg: number, timestampMs: number): PoseFrame => {
+        const frame = createValidPushupFrame(elbowAngleDeg, timestampMs);
+        // Kamera HP serong di lantai: bahu di (0.35, 0.35), pinggul (0.55, 0.53), ankle (0.70, 0.68) -> ~45 derajat
+        frame.landmarks[L_SHOULDER] = { x: 0.35, y: 0.35, z: 0, visibility: 0.95 };
+        frame.landmarks[L_HIP] = { x: 0.55, y: 0.53, z: 0, visibility: 0.95 };
+        frame.landmarks[L_KNEE] = { x: 0.63, y: 0.61, z: 0, visibility: 0.95 };
+        frame.landmarks[L_ANKLE] = { x: 0.70, y: 0.68, z: 0, visibility: 0.95 };
+        frame.landmarks[L_ELBOW] = { x: 0.35, y: 0.50, z: 0, visibility: 0.95 };
+        const rad = (elbowAngleDeg * Math.PI) / 180;
+        frame.landmarks[L_WRIST] = {
+          x: 0.35 + 0.15 * Math.sin(Math.PI - rad),
+          y: 0.50 + 0.15 * Math.cos(Math.PI - rad),
+          z: 0,
+          visibility: 0.95,
+        };
+        return frame;
+      };
+
+      let t = 1000;
+      const r1 = gate.processFrame(makeDiagonalPushup(170, t));
+      expect(r1.sessionState).toBe("READY");
+      t += 1600;
+      const r2 = gate.processFrame(makeDiagonalPushup(170, t));
+      expect(r2.sessionState).toBe("ACTIVE");
+
+      for (const angle of [150, 120, 90, 120, 155, 170]) {
+        t += 200;
+        gate.processFrame(makeDiagonalPushup(angle, t));
+      }
+      expect(gate.getCounter().getCompletedReps().length).toBe(1);
+    });
+
+    it("di fase ACTIVE, condong tubuh saat repetisi squat atau hinge tidak memblokir penghitungan", () => {
+      const gate = new PoseGate(SQUAT_RULESET, "bw-air-squat");
+      let t = 1000;
+      gate.processFrame(createValidSquatFrame(170, t));
+      t += 1600;
+      gate.processFrame(createValidSquatFrame(170, t));
+      expect(gate.getSessionState()).toBe("ACTIVE");
+
+      // Saat turun squat dengan condong tubuh > 50 derajat, frame tetap diproses ke RepCounter
+      for (const angle of [140, 100, 90]) {
+        t += 250;
+        const f = createValidSquatFrame(angle, t);
+        f.landmarks[L_SHOULDER] = { x: 0.25, y: 0.45, z: 0, visibility: 0.95 };
+        const res = gate.processFrame(f);
+        expect(res.sessionState).toBe("ACTIVE");
+        expect(res.canProcess).toBe(true);
+      }
+      for (const angle of [120, 165, 175]) {
+        t += 250;
+        const res = gate.processFrame(createValidSquatFrame(angle, t));
+        expect(res.canProcess).toBe(true);
+      }
+      expect(gate.getCounter().getCompletedReps().length).toBe(1);
     });
   });
 });

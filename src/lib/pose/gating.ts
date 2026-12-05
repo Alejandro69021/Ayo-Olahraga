@@ -129,27 +129,31 @@ export function checkStartPosition(
     return { ok: false, angle: 0, reason: "Mundur sedikit" };
   }
 
-  const angle = angleFromVertical(shoulder, lowerRef);
+  const baseAngle = angleFromVertical(shoulder, lowerRef);
+  const angle =
+    family === "horizontal" && isVisibleInBounds(hip)
+      ? Math.max(baseAngle, angleFromVertical(shoulder, hip))
+      : baseAngle;
 
   if (family === "horizontal") {
-    // push-up, pike-pushup, plank, dip: badan hampir horizontal, sudut dari vertikal > 60°
-    if (angle <= 60) {
+    // push-up, pike-pushup, plank: toleransi sudut kamera serong HP 35–45° di lantai
+    if (angle <= 30) {
       return {
         ok: false,
         angle,
-        reason: "Ambil posisi push-up (badan lurus, tampak samping)",
+        reason: "Ambil posisi push-up, badan lurus tampak samping",
       };
     }
     return { ok: true, angle };
   }
 
   if (family === "vertical") {
-    // squat, hinge, calf, dll: badan tegak, sudut dari vertikal < 25°
-    if (angle >= 25) {
+    // squat, hinge, calf, dll: badan tegak dengan toleransi stance atletis & kemiringan kamera
+    if (angle >= 45) {
       return {
         ok: false,
         angle,
-        reason: "Berdiri tegak menghadap kamera/samping sesuai petunjuk",
+        reason: "Berdiri tegak menghadap kamera atau samping sesuai petunjuk",
       };
     }
     return { ok: true, angle };
@@ -227,6 +231,7 @@ export class PoseGate {
   // Keadaan Sesi
   private sessionState: SessionState = "WAITING";
   private readyStartTime: number | null = null;
+  private readyInvalidStartTime: number | null = null;
   private invalidStartTime: number | null = null;
   private poseLostStartTime: number | null = null;
 
@@ -260,6 +265,7 @@ export class PoseGate {
   public reset(): void {
     this.sessionState = "WAITING";
     this.readyStartTime = null;
+    this.readyInvalidStartTime = null;
     this.invalidStartTime = null;
     this.poseLostStartTime = null;
     this.trackedCues.clear();
@@ -409,6 +415,7 @@ export class PoseGate {
       // isValid === true: mulai fase READY
       this.sessionState = "READY";
       this.readyStartTime = now;
+      this.readyInvalidStartTime = null;
       // Feed kalibrasi baseline saat posisi awal mulai tertahan
       this.counter.feedCalibrationFrame(frame!);
 
@@ -427,9 +434,27 @@ export class PoseGate {
       this.trackedCues.clear();
 
       if (!isValid) {
-        // Batal dari READY kembali ke WAITING
+        // Toleransi jitter sensor singkat (<= 400 ms) agar kalibrasi tidak batal karena 1-2 frame goyang
+        if (this.readyInvalidStartTime === null) {
+          this.readyInvalidStartTime = now;
+        }
+        const readyInvalidDuration = now - this.readyInvalidStartTime;
+        if (readyInvalidDuration <= 400) {
+          return {
+            canProcess: false,
+            framing,
+            poseDetected: true,
+            statusMessage: "Tahan posisi...",
+            counterUpdate: this.createIdleCounterUpdate(),
+            sessionState: "READY",
+            positionOk: posResult.ok,
+          };
+        }
+
+        // Batal dari READY kembali ke WAITING bila tidak valid > 400 ms
         this.sessionState = "WAITING";
         this.readyStartTime = null;
+        this.readyInvalidStartTime = null;
         let statusMessage: string;
         if (!framing.ok) {
           statusMessage = framing.message.includes("Tubuh tidak terdeteksi")
@@ -450,7 +475,8 @@ export class PoseGate {
         };
       }
 
-      // Masih valid di fase READY: kalibrasi baseline
+      // Masih valid di fase READY: reset jitter timer & kalibrasi baseline
+      this.readyInvalidStartTime = null;
       this.counter.feedCalibrationFrame(frame!);
       const readyDuration = now - (this.readyStartTime ?? now);
 
@@ -469,35 +495,33 @@ export class PoseGate {
       // readyDuration >= 1500 ms: Kalibrasi selesai! Masuk ke ACTIVE!
       this.sessionState = "ACTIVE";
       this.invalidStartTime = null;
+      this.readyInvalidStartTime = null;
       this.counter.completeCalibration();
       // Lanjut pemrosesan ACTIVE di bawah
     }
 
-    // 5. KEADAAN ACTIVE: hanya di sini RepCounter dan cek aturan berjalan
+    // 5. KEADAAN ACTIVE: hanya syarat framing yang berlaku saat gerakan berlangsung
+    // (jangan blokir sudut torso di tengah repetisi squat/hinge/push-up/lunge)
     if (this.sessionState === "ACTIVE") {
-      if (!isValid) {
+      if (!framing.ok) {
         if (this.invalidStartTime === null) {
           this.invalidStartTime = now;
         }
 
         const invalidDuration = now - this.invalidStartTime;
         if (invalidDuration > 2000) {
-          // Framing / posisi awal tidak valid terus-menerus > 2000 ms -> kembali ke WAITING
+          // Framing tidak valid terus-menerus > 2000 ms -> kembali ke WAITING
           this.sessionState = "WAITING";
           this.readyStartTime = null;
+          this.readyInvalidStartTime = null;
           this.invalidStartTime = null;
           resetRepCounterToIdle(this.counter);
           markCounterForRecalibration(this.counter);
           this.trackedCues.clear();
 
-          let statusMessage: string;
-          if (!framing.ok) {
-            statusMessage = framing.message.includes("Tubuh tidak terdeteksi")
-              ? "Tubuh tidak terdeteksi"
-              : "Mundur sedikit";
-          } else {
-            statusMessage = posResult.reason || "Atur posisi tubuh";
-          }
+          const statusMessage = framing.message.includes("Tubuh tidak terdeteksi")
+            ? "Tubuh tidak terdeteksi"
+            : "Mundur sedikit";
 
           return {
             canProcess: false,
